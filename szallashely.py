@@ -511,7 +511,12 @@ class Szallashelyek(list):
                             print("Az azonosító már használatban van!")
                             logging.warning("Módosítás. Hiba. Használt azonosító.")
                             return
-                    szallashely.azonosito = szallashely.azonosito_beallitasa(uj_azonosito)
+                    try:
+                        szallashely.azonosito = szallashely.azonosito_beallitasa(uj_azonosito)
+                    except ValueError:
+                        print("Hiba! Azonosító nem megfelelő.")
+                        logging.warning("Módosítás. Azonosító nem megfelelő.")
+                        return
                     return
 
                 elif modositas == "2":
@@ -579,11 +584,16 @@ class Szallashelyek(list):
                         try:
                             uj_ar = int(input("Új ár: "))
                         except ValueError:
-                            print("Hiba! Csak pozitív szám adható meg!")
+                            print("Hiba! Csak egész szám adható meg!")
                             logging.warning("Módosítás. Ár. Hibás bemenet.")
                             return
                         if uj_ar != szallashely.ar:
-                            uj_ar = szallashely.ar_beallitasa(uj_ar)
+                            try:
+                                uj_ar = szallashely.ar_beallitasa(uj_ar)
+                            except ValueError:
+                                print("Hiba! Csak pozitív szám adható meg.")
+                                logging.warning("Módosítás. Ár. Hibás bemenet.")
+                                return
                             cur.execute("""
                                 UPDATE szallashelyek.epitett_szallashely
                                 SET ar = %s
@@ -598,14 +608,15 @@ class Szallashelyek(list):
 
                     elif isinstance(szallashely, Camping):
                         uj_vizpart = input("Vízpart: ")
+                        if uj_vizpart == "van":
+                            uj_vizpart = True
+                        elif uj_vizpart == "nincs":
+                            uj_vizpart = False
+                        else:
+                            print("Hibás választás!")
+                            logging.warning("Módosítás. Vízpart. Hibás bemenet.")
+                            return
                         if uj_vizpart != szallashely.vizpart:
-                            if uj_vizpart == "van":
-                                uj_vizpart = True
-                            elif uj_vizpart == "nincs":
-                                uj_vizpart = False
-                            else:
-                                print("Hibás választás!")
-                                return
                             uj_vizpart = szallashely.vizpart_beallitasa(uj_vizpart)
 
                             cur.execute("""
@@ -622,9 +633,19 @@ class Szallashelyek(list):
 
                 elif modositas == "5":
                     if isinstance(szallashely, Szalloda) or isinstance(szallashely, Panzio):
-                        uj_ertekeles = int(input("Új értekeles: "))
+                        try:
+                            uj_ertekeles = int(input("Új értekeles: "))
+                        except ValueError:
+                            print("Hiba! Csak egész szám adható meg!")
+                            logging.warning("Módosítás. Értékelés. Hibás bemenet.")
+                            return
                         if uj_ertekeles != szallashely.ertekeles:
-                            uj_ertekeles = szallashely.ertekeles_beallitasa(uj_ertekeles)
+                            try:
+                                uj_ertekeles = szallashely.ertekeles_beallitasa(uj_ertekeles)
+                            except ValueError:
+                                print("Hiba! Az értékelés csak 1 és 5 közötti egész szám lehet!")
+                                logging.warning("Módosítás.Értékelés. Hibás bemenet.")
+                                return
 
                             cur.execute("""
                                 UPDATE szallashelyek.epitett_szallashely
@@ -641,14 +662,15 @@ class Szallashelyek(list):
                 elif modositas == "6":
                     if isinstance(szallashely, Szalloda):
                         uj_wellness = input("Wellness: ")
+                        if uj_wellness == "van":
+                            uj_wellness = True
+                        elif uj_wellness == "nincs":
+                            uj_wellness = False
+                        else:
+                            print("Hibás választás!")
+                            logging.warning("Módosítás. Wellness. Hibás bemenet.")
+                            return
                         if uj_wellness != szallashely.wellness:
-                            if uj_wellness == "van":
-                                uj_wellness = True
-                            elif uj_wellness == "nincs":
-                                uj_wellness = False
-                            else:
-                                print("Hibás választás!")
-                                return
                             uj_wellness = szallashely.wellness_beallitasa(uj_wellness)
                             cur.execute("""
                                 UPDATE szallashelyek.szalloda
@@ -666,29 +688,34 @@ class Szallashelyek(list):
                             return
                     elif isinstance(szallashely, Panzio):
                         uj_reggeli = input("Reggeli: ")
+                        if uj_reggeli == "van":
+                            uj_reggeli = True
+                        elif uj_reggeli == "nincs":
+                            uj_reggeli = False
+                        else:
+                            print("Hibás választás!")
+                            logging.warning("Módosítás. Reggeli. Hibás bemenet.")
+                            return
                         if uj_reggeli != szallashely.reggeli:
-                            if uj_reggeli == "van":
-                                uj_reggeli = True
-                            elif uj_reggeli == "nincs":
-                                uj_reggeli = False
-                            else:
-                                print("Hibás választás!")
-                                return
                             uj_reggeli = szallashely.reggeli_beallitasa(uj_reggeli)
                             cur.execute("""
                                 UPDATE szallashelyek.panzio
                                 SET reggeli = %s
                                 WHERE epitett_szallashely_id = (
                                     SELECT id
-                                        FROM szallashelyek.epitett_szallashely
+                                            FROM szallashelyek.epitett_szallashely
                                     WHERE szallashely_id = %s)
-                            """, (uj_reggeli, szallashely.azonosito))
+                                """, (uj_reggeli, szallashely.azonosito))
                             conn.commit()
                             szallashely.reggeli = uj_reggeli
                             return
                         else:
                             print("Ugyanaz nem adható meg!")
                             return
+                else:
+                    print("Hibás választás!")
+                    logging.warning("Módosítás. Menü. Hibás bemenet.")
+
         else:
             print("Azonosító nem található.")
             logging.warning("Módosítás. Hiba. Nem létező azonosító.")
