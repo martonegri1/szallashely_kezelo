@@ -937,6 +937,192 @@ class Szallashelyek(list):
             logging.exception("Adatbázis betöltése sikertelen.")
             return
 
+class Foglalas():
+    def __init__(self,
+                 id,
+                 szallashely_id,
+                 foglalo_neve,
+                 foglalo_telefonszam,
+                 foglalo_email,
+                 foglalas_kezdete,
+                 foglalas_vege
+                 ):
+        self.id = id
+        self.szallashely_id = szallashely_id
+        self.foglalo_neve = foglalo_neve
+        self.foglalo_telefonszam = foglalo_telefonszam
+        self.foglalo_email = foglalo_email
+        self.foglalas_kezdete = foglalas_kezdete
+        self.foglalas_vege = foglalas_vege
+
+class Foglalasok(list):
+    def __init__(self):
+        super().__init__()
+
+    def foglalas_hozzaadasa(self):
+        szallashely_id = input("Azonosító: ")
+        foglalo_neve = input("Név: ")
+        foglalo_telefonszam = input("Telefonszam: ")
+        foglalo_email = input("Email: ")
+        foglalas_kezdete = input("Foglalás kezdete: ")
+        foglalas_vege = input("Foglalás vege: ")
+
+        try:
+            cur.execute("""
+                        SELECT azonosito
+                            FROM szallashelyek.szallashelyek
+                        WHERE azonosito = %s
+                        """, (szallashely_id,))
+            foglalas = cur.fetchone()
+
+            if foglalas is None:
+                print("Azonosító nem találhato.")
+                logging.warning("Foglalás. Nem létező azonosító.")
+                return
+
+            cur.execute("""
+                INSERT INTO szallashelyek.foglalasok(
+                szallashely_id,
+                foglalo_neve,
+                foglalo_telefonszam,
+                foglalo_email,
+                foglalas_kezdete,
+                foglalas_vege
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id
+            """, (
+                szallashely_id,
+                foglalo_neve,
+                foglalo_telefonszam,
+                foglalo_email,
+                foglalas_kezdete,
+                foglalas_vege))
+
+            foglalas_id = cur.fetchone()[0]
+            conn.commit()
+
+            uj_foglalas = Foglalas(
+                szallashely_id,
+                foglalo_neve,
+                foglalo_telefonszam,
+                foglalo_email,
+                foglalas_kezdete,
+                foglalas_vege
+            )
+
+            self.append(uj_foglalas)
+        except psycopg2.Error:
+            conn.rollback()
+            print("Adatbázisba mentés sikertelen.")
+            logging.exception("Adatbázisba mentés sikertelen.")
+            return
+
+    def foglalas_torlese(self):
+        azonosito = input("Azonosító: ")
+        for foglalas in self:
+            if azonosito == foglalas.id:
+                try:
+                    cur.execute("""
+                        DELETE FROM szallashelyek.foglalasok
+                        WHERE id = %s
+                    """, (foglalas.id,))
+                    conn.commit()
+                    self.remove(foglalas)
+                    return
+                except psycopg2.Error:
+                    conn.rollback()
+                    print("Törlés sikertelen.")
+                    logging.exception("Törlés sikertelen.")
+                    return
+        else:
+            print("Azonosító nem található")
+            logging.warning("Foglalas törlése. Azonosító nem létezik.")
+
+    def foglalasok_listazasa(self):
+        if not self:
+            print("Nem található foglalás a rendszerben.")
+            return
+        for foglalas in self:
+            print(f"Foglalás azonosítója: {foglalas.id}")
+            print(f"Szálláshely azonosítója: {foglalas.szallashely_id}")
+            print(f"Foglaló neve: {foglalas.foglalo_neve}")
+            print(f"        telefonszáma: {foglalas.foglalo_telefonszam}")
+            print(f"        email címe: {foglalas.foglalo_email}")
+            print(f"Foglalás kezdete: {foglalas.foglalas_kezdete}")
+            print(f"Foglalás vége: {foglalas.foglalas_vege}")
+            print("-" * 40)
+
+    def foglalasok_listazasa_idoszak_szerint(self):
+        kezdet = input("Időszak kezdete (ÉÉÉÉ-HH-NN): ")
+        veg = input("Időszak vége (ÉÉÉÉ-HH-NN): ")
+
+        try:
+            cur.execute("""
+                SELECT *
+                    FROM szallashelyek.foglalasok
+                WHERE foglalas_kezdete < %s AND foglalas_vege > %s
+                ORDER BY foglalas_kezdete
+            """, (veg, kezdet,))
+
+            foglalasok = cur.fetchall()
+
+            if not foglalasok:
+                print("A megadott időszakban nincs foglalás.")
+                return
+
+            for foglalas in foglalasok:
+                print(f"Foglalás azonosítója: {foglalas[0]}")
+                print(f"Szálláshely azonosítója: {foglalas[1]}")
+                print(f"Foglaló neve: {foglalas[2]}")
+                print(f"        telefonszáma: {foglalas[3]}")
+                print(f"        email címe: {foglalas[4]}")
+                print(f"Foglalás kezdete: {foglalas[5]}")
+                print(f"Foglalás vége: {foglalas[6]}")
+                print("-" * 40)
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Foglalások lekérdezése sikertelen.")
+            logging.exception("Foglalások lekérdezése sikertelen.")
+            return
+
+    def szallashely_foglalhatosaganak_ellenorzese(self):
+        szallashely_id = input("Szálláshely azonosítója: ")
+        kezdet = input("Foglalás kezdete (ÉÉÉÉ-HH-NN): ")
+        veg = input(("Foglalás vége (ÉÉÉÉ-HH-NN): "))
+
+        try:
+            cur.execute("""
+                SELECT azonosito
+                    FROM szallashelyek.szallashelyek
+                WHERE azonosito = %s
+            """, (szallashely_id,))
+
+            if cur.fetchone() is None:
+                print("Szálláshely nem található.")
+                logging.warning("Foglalhatóság ellenőrzése. Azonosító nem található.")
+                return
+
+            cur.execute("""
+                SELECT id
+                    FROM szallashelyek.foglalasok
+                WHERE szallashely_id = %s AND foglalas_kezdete < %s AND foglalas_vege > %s
+            """, (szallashely_id, kezdet, veg))
+
+            foglalas = cur.fetchone()
+
+            if foglalas is None:
+                print("A szálláshely a megadott időszakban foglalható.")
+            else:
+                print("A szálláshely a megadott időszakban már foglalt.")
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Ellenőrzés sikertelen.")
+            logging.exception("Foglalhatóság ellenőrzése sikertelen.")
+            return
+
 
 cim1 = Cim(1014, "Budapest", "Úri utca", "45")
 cim2 = Cim(1221, "Budapest", "Kocsis utca", "32/A")
