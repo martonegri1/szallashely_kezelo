@@ -1,4 +1,5 @@
 import psycopg2
+import logging
 
 conn = psycopg2.connect(
     host = "localhost",
@@ -8,7 +9,15 @@ conn = psycopg2.connect(
     port = "5432"
 )
 
-print('A kapcsolat sikeresen létrejött')
+logging.basicConfig(
+    filename="szallashely_naplo.log",
+    level=logging.INFO,
+    format="%(asctime)s -  %(levelname)s - %(message)s",
+    encoding="utf-8"
+)
+
+logging.info("A program elindult.")
+print("A kapcsolat sikeresen létrejött.")
 
 cur = conn.cursor()
 
@@ -133,6 +142,9 @@ class Cim():
             raise ValueError("A házszám megadása kötelező!")
         return helyes_hazszam
 
+    def __str__(self):
+        return f"{self.iranyitoszam} {self.telepules}, {self.kozterulet_neve} {self.hazszam}."
+
 class Szallashelyek(list):
     def __init__(self):
         super().__init__()
@@ -142,14 +154,26 @@ class Szallashelyek(list):
         for szallashely in self:
             if azonosito == szallashely.azonosito:
                 print("A szálláshely már létezik.")
+                logging.warning("A megadott azonosító már létezik.")
                 return
 
         fajta = input("Fajta: ")
-        iranyitoszam = int(input("Irányítószám: "))
+
+        try:
+            iranyitoszam = int(input("Irányítószám: "))
+        except ValueError:
+            print("Az irányítószám csak számokból állhat!")
+            logging.warning("Irányítószám. Hibás bemenet(szöveg).")
+            return
         varos = input("Város: ")
         kozterulet_neve = input("Közterület neve: ")
         hazszam = input("Házszám: ")
-        uj_cim = Cim(iranyitoszam, varos, kozterulet_neve, hazszam)
+        try:
+            uj_cim = Cim(iranyitoszam, varos, kozterulet_neve, hazszam)
+        except ValueError:
+            print("Hiba! Cím létrehozása sikertelen!")
+            logging.warning("Cím. Objektum létrehozása sikertelen.")
+            return
 
         print("1 - Szálloda")
         print("2 - Panzió")
@@ -158,34 +182,105 @@ class Szallashelyek(list):
 
         if tipus == "1":
             tipus = "szálloda"
-            ar = int(input("Ár: "))
-            ertekeles = int(input("Értékelés (1-5): "))
-            wellness = input("Wellness (van/nincs): ").lower() == "van"
+            try:
+                ar = int(input("Ár: "))
+            except ValueError:
+                print("Az ár csak számokból állhat!")
+                logging.warning("Ár. Hibás bemenet(szöveg).")
+                return
 
-            uj_szallashely = Szalloda(
-                azonosito, fajta, uj_cim, ar, ertekeles, wellness
-            )
+            try:
+                ertekeles = int(input("Értékelés: "))
+            except ValueError:
+                print("Az értékelés csak számokból állhat!")
+                logging.warning("Értékelés. Hibás bemenet(szöveg).")
+                return
+            while True:
+                wellness = input("Wellness (van/nincs): ").lower()
+
+                if wellness == "van":
+                    wellness = True
+                    break
+                elif wellness == "nincs":
+                    wellness = False
+                    break
+                else:
+                    print("Hibás választás! Csak a 'van' és a 'nincs' érték fogadható el.")
+                    logging.warning("Wellness. Helytelen felhasználói bemenet.")
+
+            try:
+                uj_szallashely = Szalloda(
+                    azonosito, fajta, uj_cim, ar, ertekeles, wellness
+                    )
+            except ValueError:
+                print("Hiba! Objektum létrehozása sikertelen.")
+                logging.warning("Hiba (Szálloda). Objektum létrehozása sikertelen.")
+                return
 
         elif tipus == "2":
             tipus = "panzió"
-            ar = int(input("Ár: "))
-            ertekeles = int(input("Értékelés (1-5): "))
-            reggeli = input("Reggeli (van/nincs): ").lower() == "van"
+            try:
+                ar = int(input("Ár: "))
+            except ValueError:
+                print("Az ár csak számokból állhat!")
+                logging.warning("Ár. Hibás bemenet(szöveg).")
+                return
 
-            uj_szallashely = Panzio(
-                azonosito, fajta, uj_cim, ar, ertekeles, reggeli
-            )
+            try:
+                ertekeles = int(input("Értékelés: "))
+            except ValueError:
+                print("Az értékelés csak számokból állhat!")
+                logging.warning("Értékelés. Hibás bemenet(szöveg).")
+                return
+            while True:
+                reggeli = input("Reggeli (van/nincs): ").lower()
+
+                if reggeli == "van":
+                    reggeli = True
+                    break
+                elif reggeli == "nincs":
+                    reggeli = False
+                    break
+                else:
+                    print("Hibás választás! Csak a 'van' és a 'nincs' érték fogadható el.")
+                    logging.warning("Reggeli. Helytelen felhasználói bemenet.")
+
+            try:
+                uj_szallashely = Panzio(
+                    azonosito, fajta, uj_cim, ar, ertekeles, reggeli
+                    )
+            except ValueError:
+                print("Hiba! Objektum létrehozása sikertelen.")
+                logging.warning("Hiba (Panzió). Objektum létrehozása sikertelen.")
+                return
 
         elif tipus == "3":
             tipus = "camping"
-            vizpart = input("Vízpart (van/nincs): ").lower() == "van"
+            while True:
+                vizpart = input("Vízpart (van/nincs): ").lower()
 
-            uj_szallashely = Camping(
-                azonosito, fajta, uj_cim, vizpart
-            )
+                if vizpart == "van":
+                    vizpart = True
+                    break
+                elif vizpart == "nincs":
+                    vizpart = False
+                    break
+                else:
+                    print("Hibás választás! Csak a 'van' és a 'nincs' érték fogadható el.")
+                    logging.warning("Vizpart. Helytelen felhasználói bemenet.")
+
+            try:
+                uj_szallashely = Camping(
+                    azonosito, fajta, uj_cim, vizpart
+                    )
+            except ValueError:
+                print("Hiba! Objektum létrehozása sikertelen.")
+                logging.warning("Hiba (Camping). Objektum létrehozása sikertelen.")
+                return
 
         else:
             print("Hibás választás!")
+            logging.warning("Hibás típus választás.")
             return
 
         cur.execute("""
@@ -326,7 +421,7 @@ class Szallashelyek(list):
         else:
             print("Azonosító nem található.")
 
-    def szallashely_listazasa(self, szallashely=None):
+    def szallashelyek_listazasa(self, szallashely=None):
         if szallashely is None:
             for szallashely in self:
                 print(f"Azonosító: {szallashely.azonosito}")
@@ -335,13 +430,13 @@ class Szallashelyek(list):
                 if isinstance(szallashely, Szalloda):
                     print(f"Ár: {szallashely.ar}")
                     print(f"Értekeles: {szallashely.ertekeles}")
-                    print(f"Wellness: {szallashely.wellness}")
+                    print(f"Wellness: {'van' if szallashely.wellness else 'nincs'}")
                 elif isinstance(szallashely, Panzio):
                     print(f"Ár: {szallashely.ar}")
                     print(f"Értekeles: {szallashely.ertekeles}")
-                    print(f"Reggeli: {szallashely.reggeli}")
+                    print(f"Reggeli: {'van' if szallashely.reggeli else 'nincs'}")
                 elif isinstance(szallashely, Camping):
-                    print(f"Vízpart: {szallashely.vizpart}")
+                    print(f"Vízpart: {'van' if szallashely.vizpart else 'nincs'}")
                 print("-" * 40)
 
         elif isinstance(szallashely, list):
@@ -383,7 +478,7 @@ class Szallashelyek(list):
         azonosito = input("Azonosito: ")
         for szallashely in self:
             if azonosito == szallashely.azonosito:
-                szallashelyek.szallashely_listazasa(szallashely)
+                szallashely.szallashelyek_listazasa(szallashely)
                 return
         else:
             print("Azonosító nem található.")
@@ -414,6 +509,7 @@ class Szallashelyek(list):
                     for elem in self:
                         if elem is not szallashely and uj_azonosito == elem.azonosito:
                             print("Az azonosító már használatban van!")
+                            logging.warning("Módosítás. Hiba. Használt azonosító.")
                             return
                     szallashely.azonosito = szallashely.azonosito_beallitasa(uj_azonosito)
                     return
@@ -421,7 +517,12 @@ class Szallashelyek(list):
                 elif modositas == "2":
                     uj_fajta = input("Új fajta: ")
                     if uj_fajta != szallashely.fajta:
-                        uj_fajta = szallashely.fajta_beallitasa(uj_fajta)
+                        try:
+                            uj_fajta = szallashely.fajta_beallitasa(uj_fajta)
+                        except ValueError:
+                            print("Hibás választás!")
+                            logging.warning("Módosítás, fajta. Hibás választás.")
+                            return
                         cur.execute("""
                             UPDATE szallashelyek.szallashelyek
                             SET fajta = %s
@@ -437,11 +538,21 @@ class Szallashelyek(list):
 
 
                 elif modositas == "3":
-                    iranyitoszam = int(input("Új irányítószám: "))
+                    try:
+                        iranyitoszam = int(input("Új irányítószám: "))
+                    except ValueError:
+                        print("Csak számok adhatóak meg!")
+                        logging.warning("Módosítás. Irányítószám. Hiba.")
+                        return
                     telepules = input("Új település: ")
                     kozterulet_neve = input("Új közterület neve: ")
                     hazszam = input("Új házszám: ")
-                    uj_cim = Cim(iranyitoszam, telepules, kozterulet_neve, hazszam)
+                    try:
+                        uj_cim = Cim(iranyitoszam, telepules, kozterulet_neve, hazszam)
+                    except ValueError:
+                        print("Hiba! Objektum létrehozása sikertelen.")
+                        logging.warning("Módosítás. Objektum létrehozása sikertelen.")
+                        return
                     if (uj_cim.iranyitoszam != szallashely.cim.iranyitoszam or
                             uj_cim.telepules != szallashely.cim.telepules or
                             uj_cim.kozterulet_neve != szallashely.cim.kozterulet_neve or
@@ -465,7 +576,12 @@ class Szallashelyek(list):
 
                 elif modositas == "4":
                     if isinstance(szallashely, Szalloda) or isinstance(szallashely, Panzio):
-                        uj_ar = int(input("Új ár: "))
+                        try:
+                            uj_ar = int(input("Új ár: "))
+                        except ValueError:
+                            print("Hiba! Csak pozitív szám adható meg!")
+                            logging.warning("Módosítás. Ár. Hibás bemenet.")
+                            return
                         if uj_ar != szallashely.ar:
                             uj_ar = szallashely.ar_beallitasa(uj_ar)
                             cur.execute("""
@@ -575,6 +691,7 @@ class Szallashelyek(list):
                             return
         else:
             print("Azonosító nem található.")
+            logging.warning("Módosítás. Hiba. Nem létező azonosító.")
 
     def szallashelyek_rendezese(self):
         print("1 - Azonosító szerint")
@@ -720,11 +837,50 @@ szalloda1 = Szalloda("SZAL0001", "üzleti", cim1, 20000, 5, True)
 panzio1 = Panzio("PANZ0001", "sport", cim2, 18000, 4, True )
 camping1 = Camping("CAMP0001", "egyéb", cim3, False)
 
-szallashelyek = Szallashelyek()
-szallashelyek.szallashelyek_betoltese()
-szallashelyek.szallashely_hozzaadasa()
-szallashelyek.szallashely_modositasa()
-#szallashelyek.szallashely_listazasa()
-szallashelyek.szallashely_torlese()
-#szallashelyek.szallashely_modositasa()
-#szallashelyek.szallashelyek_statisztikaja()
+def menu():
+    szallashelyek = Szallashelyek()
+    szallashelyek.szallashelyek_betoltese()
+
+    while True:
+        print("\n- - - SZÁLLÁSHELY KEZELŐ - - -")
+        print("\n1 - Szálláshely hozzáadása")
+        print("2 - Szálláshely törlése")
+        print("3 - Szálláshelyek listázása")
+        print("4 - Szálláshely keresése")
+        print("5 - Szálláshely módosítása")
+        print("6 - Szálláshelyek rendezése")
+        print("7 - Szálláshelyek szűrése")
+        print("8 - Statisztika")
+        print("0 - Kilépés")
+
+        valasztas = input("\nVálassz: ")
+
+        if valasztas == "1":
+            szallashelyek.szallashely_hozzaadasa()
+        elif valasztas == "2":
+            szallashelyek.szallashely_torlese()
+        elif valasztas == "3":
+            szallashelyek.szallashelyek_listazasa()
+        elif valasztas == "4":
+            szallashelyek.szallashely_keresese()
+        elif valasztas == "5":
+            szallashelyek.szallashely_modositasa()
+        elif valasztas == "6":
+            szallashelyek.szallashelyek_rendezese()
+        elif valasztas == "7":
+            szallashelyek.szallashelyek_szurese()
+        elif valasztas == "8":
+            szallashelyek.szallashelyek_statisztikaja()
+        elif valasztas == "0":
+            print("Kilépés...")
+            logging.info("A program sikeresen bezárult.")
+            cur.close()
+            conn.close()
+            break
+        else:
+            print("Hibás választás!")
+            logging.warning("Hibás választás!")
+
+menu()
+
+
