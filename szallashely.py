@@ -1,20 +1,25 @@
 import psycopg2
 import logging
 
-conn = psycopg2.connect(
-    host = "localhost",
-    database = "postgres",
-    user = "postgres",
-    password = "admin",
-    port = "5432"
-)
-
 logging.basicConfig(
     filename="szallashely_naplo.log",
     level=logging.INFO,
     format="%(asctime)s -  %(levelname)s - %(message)s",
     encoding="utf-8"
 )
+
+try:
+    conn = psycopg2.connect(
+        host = "localhost",
+        database = "postgres",
+        user = "postgres",
+        password = "admin",
+        port = "5432"
+    )
+except psycopg2.Error:
+    print("Adatbázis kapcsolat létrehozása sikertelen.")
+    logging.exception("Adatbázis kapcsolat létrehozása sikertelen.")
+    raise SystemExit(1)
 
 logging.info("A program elindult.")
 print("A kapcsolat sikeresen létrejött.")
@@ -283,136 +288,150 @@ class Szallashelyek(list):
             logging.warning("Hibás típus választás.")
             return
 
-        cur.execute("""
-            INSERT INTO szallashelyek.szallashelyek
-                (azonosito, fajta, tipus)
-            VALUES (%s, %s, %s)
-        """, (uj_szallashely.azonosito, uj_szallashely.fajta, tipus))
-
-        cur.execute("""
-            INSERT INTO szallashelyek.cimek
-                (szallashely_id, iranyitoszam, varos, utca, hazszam)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (
-            uj_szallashely.azonosito,
-            uj_cim.iranyitoszam,
-            uj_cim.telepules,
-            uj_cim.kozterulet_neve,
-            uj_cim.hazszam
-        ))
-
-        if tipus == "szálloda":
+        try:
             cur.execute("""
-                INSERT INTO szallashelyek.epitett_szallashely
-                    (szallashely_id, ar, ertekeles)
+                INSERT INTO szallashelyek.szallashelyek
+                    (azonosito, fajta, tipus)
                 VALUES (%s, %s, %s)
-                RETURNING id
+            """, (uj_szallashely.azonosito, uj_szallashely.fajta, tipus))
+
+            cur.execute("""
+                INSERT INTO szallashelyek.cimek
+                    (szallashely_id, iranyitoszam, varos, utca, hazszam)
+                VALUES (%s, %s, %s, %s, %s)
             """, (
                 uj_szallashely.azonosito,
-                uj_szallashely.ar,
-                uj_szallashely.ertekeles
+                uj_cim.iranyitoszam,
+                uj_cim.telepules,
+                uj_cim.kozterulet_neve,
+                uj_cim.hazszam
             ))
 
-            epitett_id = cur.fetchone()[0]
+            if tipus == "szálloda":
+                cur.execute("""
+                    INSERT INTO szallashelyek.epitett_szallashely
+                        (szallashely_id, ar, ertekeles)
+                    VALUES (%s, %s, %s)
+                    RETURNING id
+                """, (
+                    uj_szallashely.azonosito,
+                    uj_szallashely.ar,
+                    uj_szallashely.ertekeles
+                ))
 
-            cur.execute("""
-                INSERT INTO szallashelyek.szalloda
-                    (epitett_szallashely_id, wellness)
-                VALUES (%s, %s)
-            """, (epitett_id, uj_szallashely.wellness))
+                epitett_id = cur.fetchone()[0]
 
-        elif tipus == "panzió":
-            cur.execute("""
-                INSERT INTO szallashelyek.epitett_szallashely
-                    (szallashely_id, ar, ertekeles)
-                VALUES (%s, %s, %s)
-                RETURNING id
-            """, (
-                uj_szallashely.azonosito,
-                uj_szallashely.ar,
-                uj_szallashely.ertekeles
-            ))
+                cur.execute("""
+                    INSERT INTO szallashelyek.szalloda
+                        (epitett_szallashely_id, wellness)
+                    VALUES (%s, %s)
+                """, (epitett_id, uj_szallashely.wellness))
 
-            epitett_id = cur.fetchone()[0]
+            elif tipus == "panzió":
+                cur.execute("""
+                    INSERT INTO szallashelyek.epitett_szallashely
+                        (szallashely_id, ar, ertekeles)
+                    VALUES (%s, %s, %s)
+                    RETURNING id
+                """, (
+                    uj_szallashely.azonosito,
+                    uj_szallashely.ar,
+                    uj_szallashely.ertekeles
+                ))
 
-            cur.execute("""
-                INSERT INTO szallashelyek.panzio
-                    (epitett_szallashely_id, reggeli)
-                VALUES (%s, %s)
-            """, (epitett_id, uj_szallashely.reggeli))
+                epitett_id = cur.fetchone()[0]
 
-        elif tipus == "camping":
-            cur.execute("""
-                INSERT INTO szallashelyek.camping
-                    (szallashely_id, vizpart)
-                VALUES (%s, %s)
-            """, (uj_szallashely.azonosito, uj_szallashely.vizpart))
+                cur.execute("""
+                    INSERT INTO szallashelyek.panzio
+                        (epitett_szallashely_id, reggeli)
+                    VALUES (%s, %s)
+                """, (epitett_id, uj_szallashely.reggeli))
 
-        conn.commit()
-        self.append(uj_szallashely)
-        print("A szálláshely sikeresen hozzáadva!")
+            elif tipus == "camping":
+                cur.execute("""
+                    INSERT INTO szallashelyek.camping
+                        (szallashely_id, vizpart)
+                    VALUES (%s, %s)
+                """, (uj_szallashely.azonosito, uj_szallashely.vizpart))
+
+            conn.commit()
+            self.append(uj_szallashely)
+            print("A szálláshely sikeresen hozzáadva!")
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Adatbázisba mentés sikertelen.")
+            logging.exception("Adatbázisba mentés sikertelen.")
+            return
+
 
     def szallashely_torlese(self):
         azonosito = input("Azonosító: ")
 
         for szallashely in self:
             if azonosito == szallashely.azonosito:
+                try:
+                    if isinstance(szallashely, Szalloda):
+                        cur.execute("""
+                            SELECT id
+                            FROM szallashelyek.epitett_szallashely
+                            WHERE szallashely_id = %s
+                        """, (azonosito,))
 
-                if isinstance(szallashely, Szalloda):
+                        epitett_id = cur.fetchone()[0]
+
+                        cur.execute("""
+                            DELETE FROM szallashelyek.szalloda
+                            WHERE epitett_szallashely_id = %s
+                        """, (epitett_id,))
+
+                        cur.execute("""
+                            DELETE FROM szallashelyek.epitett_szallashely
+                            WHERE id = %s
+                        """, (epitett_id,))
+
+                    elif isinstance(szallashely, Panzio):
+                        cur.execute("""
+                            SELECT id
+                            FROM szallashelyek.epitett_szallashely
+                            WHERE szallashely_id = %s
+                        """, (azonosito,))
+
+                        epitett_id = cur.fetchone()[0]
+
+                        cur.execute("""
+                            DELETE FROM szallashelyek.panzio
+                            WHERE epitett_szallashely_id = %s
+                        """, (epitett_id,))
+
+                        cur.execute("""
+                            DELETE FROM szallashelyek.epitett_szallashely
+                            WHERE id = %s
+                        """, (epitett_id,))
+
+                    else:
+                        cur.execute("""
+                            DELETE FROM szallashelyek.camping
+                            WHERE szallashely_id = %s
+                        """, (azonosito,))
+
                     cur.execute("""
-                        SELECT id
-                        FROM szallashelyek.epitett_szallashely
+                        DELETE FROM szallashelyek.cimek
                         WHERE szallashely_id = %s
                     """, (azonosito,))
 
-                    epitett_id = cur.fetchone()[0]
-
                     cur.execute("""
-                        DELETE FROM szallashelyek.szalloda
-                        WHERE epitett_szallashely_id = %s
-                    """, (epitett_id,))
-
-                    cur.execute("""
-                        DELETE FROM szallashelyek.epitett_szallashely
-                        WHERE id = %s
-                    """, (epitett_id,))
-
-                elif isinstance(szallashely, Panzio):
-                    cur.execute("""
-                        SELECT id
-                        FROM szallashelyek.epitett_szallashely
-                        WHERE szallashely_id = %s
+                        DELETE FROM szallashelyek.szallashelyek
+                        WHERE azonosito = %s
                     """, (azonosito,))
 
-                    epitett_id = cur.fetchone()[0]
+                    conn.commit()
 
-                    cur.execute("""
-                        DELETE FROM szallashelyek.panzio
-                        WHERE epitett_szallashely_id = %s
-                    """, (epitett_id,))
-
-                    cur.execute("""
-                        DELETE FROM szallashelyek.epitett_szallashely
-                        WHERE id = %s
-                    """, (epitett_id,))
-
-                else:
-                    cur.execute("""
-                        DELETE FROM szallashelyek.camping
-                        WHERE szallashely_id = %s
-                    """, (azonosito,))
-
-                cur.execute("""
-                    DELETE FROM szallashelyek.cimek
-                    WHERE szallashely_id = %s
-                """, (azonosito,))
-
-                cur.execute("""
-                    DELETE FROM szallashelyek.szallashelyek
-                    WHERE azonosito = %s
-                """, (azonosito,))
-
-                conn.commit()
+                except psycopg2.Error:
+                    conn.rollback()
+                    print("Adatbázisból törlés sikertelen.")
+                    logging.exception("Adatbázisból törlés sikertelen.")
+                    return
 
                 self.remove(szallashely)
                 print("Szálláshely törölve.")
@@ -420,6 +439,7 @@ class Szallashelyek(list):
 
         else:
             print("Azonosító nem található.")
+            logging.warning("Adatbázisból törlés. Hiba. Azonosító nem található.")
 
     def szallashelyek_listazasa(self, szallashely=None):
         if szallashely is None:
@@ -512,11 +532,26 @@ class Szallashelyek(list):
                             logging.warning("Módosítás. Hiba. Használt azonosító.")
                             return
                     try:
-                        szallashely.azonosito = szallashely.azonosito_beallitasa(uj_azonosito)
+                        uj_azonosito = szallashely.azonosito_beallitasa(uj_azonosito)
                     except ValueError:
                         print("Hiba! Azonosító nem megfelelő.")
                         logging.warning("Módosítás. Azonosító nem megfelelő.")
                         return
+
+                    try:
+                        cur.execute("""
+                            UPDATE szallashelyek.szallashelyek
+                            SET azonosito = %s
+                            WHERE azonosito = %s
+                        """, (uj_azonosito, szallashely.azonosito))
+                        conn.commit()
+                    except psycopg2.Error:
+                        conn.rollback()
+                        print("Azonosító módosítása sikertelen.")
+                        logging.exception("Módosítás. Azonosító. Adatbázishiba.")
+                        return
+
+                    szallashely.azonosito = uj_azonosito
                     return
 
                 elif modositas == "2":
@@ -528,19 +563,23 @@ class Szallashelyek(list):
                             print("Hibás választás!")
                             logging.warning("Módosítás, fajta. Hibás választás.")
                             return
-                        cur.execute("""
-                            UPDATE szallashelyek.szallashelyek
-                            SET fajta = %s
-                            WHERE azonosito = %s
-                        """, (uj_fajta, szallashely.azonosito))
-                        conn.commit()
+                        try:
+                            cur.execute("""
+                                UPDATE szallashelyek.szallashelyek
+                                SET fajta = %s
+                                WHERE azonosito = %s
+                            """, (uj_fajta, szallashely.azonosito))
+                            conn.commit()
+                        except psycopg2.Error:
+                            conn.rollback()
+                            print("Módosítás sikertelen.")
+                            logging.exception("Módosítás sikertelen.")
+                            return
                         szallashely.fajta = uj_fajta
                         return
                     else:
                         print("Ugyanaz a fajta nem adható meg!")
                         return
-
-
 
                 elif modositas == "3":
                     try:
@@ -562,17 +601,23 @@ class Szallashelyek(list):
                             uj_cim.telepules != szallashely.cim.telepules or
                             uj_cim.kozterulet_neve != szallashely.cim.kozterulet_neve or
                             uj_cim.hazszam != szallashely.cim.hazszam):
-                        cur.execute("""
-                            UPDATE szallashelyek.cimek
-                            SET iranyitoszam = %s,
-                                varos = %s,
-                                utca = %s,
-                                hazszam = %s
-                            WHERE szallashely_id = %s
-                        """, (uj_cim.iranyitoszam, uj_cim.telepules,
-                              uj_cim.kozterulet_neve, uj_cim.hazszam,
-                              szallashely.azonosito))
-                        conn.commit()
+                        try:
+                            cur.execute("""
+                                UPDATE szallashelyek.cimek
+                                SET iranyitoszam = %s,
+                                    varos = %s,
+                                    utca = %s,
+                                    hazszam = %s
+                                WHERE szallashely_id = %s
+                            """, (uj_cim.iranyitoszam, uj_cim.telepules,
+                                  uj_cim.kozterulet_neve, uj_cim.hazszam,
+                                  szallashely.azonosito))
+                            conn.commit()
+                        except psycopg2.Error:
+                            conn.rollback()
+                            print("Módosítás sikertelen.")
+                            logging.exception("Módosítás sikertelen.")
+                            return
                         szallashely.cim = uj_cim
                         return
                     else:
@@ -594,12 +639,18 @@ class Szallashelyek(list):
                                 print("Hiba! Csak pozitív szám adható meg.")
                                 logging.warning("Módosítás. Ár. Hibás bemenet.")
                                 return
-                            cur.execute("""
-                                UPDATE szallashelyek.epitett_szallashely
-                                SET ar = %s
-                                WHERE szallashely_id = %s
-                            """, (uj_ar, szallashely.azonosito))
-                            conn.commit()
+                            try:
+                                cur.execute("""
+                                    UPDATE szallashelyek.epitett_szallashely
+                                    SET ar = %s
+                                    WHERE szallashely_id = %s
+                                """, (uj_ar, szallashely.azonosito))
+                                conn.commit()
+                            except psycopg2.Error:
+                                conn.rollback()
+                                print("Módosítás sikertelen.")
+                                logging.exception("Módosítás sikertelen.")
+                                return
                             szallashely.ar = uj_ar
                             return
                         else:
@@ -619,12 +670,18 @@ class Szallashelyek(list):
                         if uj_vizpart != szallashely.vizpart:
                             uj_vizpart = szallashely.vizpart_beallitasa(uj_vizpart)
 
-                            cur.execute("""
-                                UPDATE szallashelyek.camping
-                                SET vizpart = %s
-                                WHERE szallashely_id = %s
-                            """, (uj_vizpart, szallashely.azonosito))
-                            conn.commit()
+                            try:
+                                cur.execute("""
+                                    UPDATE szallashelyek.camping
+                                    SET vizpart = %s
+                                    WHERE szallashely_id = %s
+                                """, (uj_vizpart, szallashely.azonosito))
+                                conn.commit()
+                            except psycopg2.Error:
+                                conn.rollback()
+                                print("Módosítás sikertelen.")
+                                logging.exception("Módosítás sikertelen.")
+                                return
                             szallashely.vizpart = uj_vizpart
                             return
                         else:
@@ -647,12 +704,18 @@ class Szallashelyek(list):
                                 logging.warning("Módosítás.Értékelés. Hibás bemenet.")
                                 return
 
-                            cur.execute("""
-                                UPDATE szallashelyek.epitett_szallashely
-                                SET ertekeles = %s
-                                WHERE szallashely_id = %s
-                            """, (uj_ertekeles, szallashely.azonosito))
-                            conn.commit()
+                            try:
+                                cur.execute("""
+                                    UPDATE szallashelyek.epitett_szallashely
+                                    SET ertekeles = %s
+                                    WHERE szallashely_id = %s
+                                """, (uj_ertekeles, szallashely.azonosito))
+                                conn.commit()
+                            except psycopg2.Error:
+                                conn.rollback()
+                                print("Módosítás sikertelen.")
+                                logging.exception("Módosítás sikertelen.")
+                                return
                             szallashely.ertekeles = uj_ertekeles
                             return
                         else:
@@ -672,15 +735,21 @@ class Szallashelyek(list):
                             return
                         if uj_wellness != szallashely.wellness:
                             uj_wellness = szallashely.wellness_beallitasa(uj_wellness)
-                            cur.execute("""
-                                UPDATE szallashelyek.szalloda
-                                SET wellness = %s
-                                WHERE epitett_szallashely_id = (
-                                    SELECT id
-                                        FROM szallashelyek.epitett_szallashely
-                                    WHERE szallashely_id = %s)
-                            """, (uj_wellness, szallashely.azonosito))
-                            conn.commit()
+                            try:
+                                cur.execute("""
+                                    UPDATE szallashelyek.szalloda
+                                    SET wellness = %s
+                                    WHERE epitett_szallashely_id = (
+                                        SELECT id
+                                            FROM szallashelyek.epitett_szallashely
+                                        WHERE szallashely_id = %s)
+                                """, (uj_wellness, szallashely.azonosito))
+                                conn.commit()
+                            except psycopg2.Error:
+                                conn.rollback()
+                                print("Módosítás sikertelen.")
+                                logging.exception("Módosítás sikertelen.")
+                                return
                             szallashely.wellness = uj_wellness
                             return
                         else:
@@ -698,15 +767,21 @@ class Szallashelyek(list):
                             return
                         if uj_reggeli != szallashely.reggeli:
                             uj_reggeli = szallashely.reggeli_beallitasa(uj_reggeli)
-                            cur.execute("""
-                                UPDATE szallashelyek.panzio
-                                SET reggeli = %s
-                                WHERE epitett_szallashely_id = (
-                                    SELECT id
-                                            FROM szallashelyek.epitett_szallashely
-                                    WHERE szallashely_id = %s)
-                                """, (uj_reggeli, szallashely.azonosito))
-                            conn.commit()
+                            try:
+                                cur.execute("""
+                                    UPDATE szallashelyek.panzio
+                                    SET reggeli = %s
+                                    WHERE epitett_szallashely_id = (
+                                        SELECT id
+                                                FROM szallashelyek.epitett_szallashely
+                                        WHERE szallashely_id = %s)
+                                    """, (uj_reggeli, szallashely.azonosito))
+                                conn.commit()
+                            except psycopg2.Error:
+                                conn.rollback()
+                                print("Módosítás sikertelen.")
+                                logging.exception("Módosítás sikertelen.")
+                                return
                             szallashely.reggeli = uj_reggeli
                             return
                         else:
@@ -799,62 +874,68 @@ class Szallashelyek(list):
         print(f"+--------------------+-----------+")
 
     def szallashelyek_betoltese(self):
-        cur.execute("""
-            SELECT *
-            FROM szallashelyek.szallashelyek
-            INNER JOIN szallashelyek.cimek
-            ON szallashelyek.szallashelyek.azonosito = szallashelyek.cimek.szallashely_id
-        """)
-        adatok = cur.fetchall()
-        for adat in adatok:
-            cim = Cim((adat[5]), (adat[6]), (adat[7]), (adat[8]))
-            if adat[2] == "szálloda":
-                cur.execute("""
-                    SELECT
-                        szallashelyek.szallashelyek.azonosito,
-                        szallashelyek.epitett_szallashely.ar,
-                        szallashelyek.epitett_szallashely.ertekeles,
-                        szallashelyek.szalloda.wellness
-                    FROM szallashelyek.epitett_szallashely
-                    INNER JOIN szallashelyek.szallashelyek
-                        ON szallashelyek.epitett_szallashely.szallashely_id = szallashelyek.szallashelyek.azonosito
-                    INNER JOIN szallashelyek.szalloda
-                        ON szallashelyek.epitett_szallashely.id = szallashelyek.szalloda.epitett_szallashely_id
-                    WHERE szallashelyek.epitett_szallashely.szallashely_id = %s
-                """, (adat[0],))
-                szalloda = cur.fetchone()
-                szalloda = Szalloda((szalloda[0]), (adat[1]), cim, (szalloda[1]), (szalloda[2]), (szalloda[3]))
-                self.append(szalloda)
-            elif adat[2] == "panzió":
-                cur.execute("""
-                    SELECT
-                        szallashelyek.szallashelyek.azonosito,
-                        szallashelyek.epitett_szallashely.ar,
-                        szallashelyek.epitett_szallashely.ertekeles,
-                        szallashelyek.panzio.reggeli
-                    FROM szallashelyek.epitett_szallashely
-                    INNER JOIN szallashelyek.szallashelyek
-                        ON szallashelyek.epitett_szallashely.szallashely_id = szallashelyek.szallashelyek.azonosito
-                    INNER JOIN szallashelyek.panzio
-                        ON szallashelyek.epitett_szallashely.id = szallashelyek.panzio.epitett_szallashely_id
-                    WHERE szallashelyek.epitett_szallashely.szallashely_id = %s
-                """, (adat[0],))
-                panzio = cur.fetchone()
-                panzio = Panzio((panzio[0]), (adat[1]), cim, (panzio[1]), (panzio[2]), (panzio[3]))
-                self.append(panzio)
-            elif adat[2] == "camping":
-                cur.execute("""
-                    SELECT
-                        szallashelyek.szallashelyek.azonosito,
-                        szallashelyek.camping.vizpart
-                    FROM szallashelyek.szallashelyek
-                    INNER JOIN szallashelyek.camping
-                        ON szallashelyek.szallashelyek.azonosito = szallashelyek.camping.szallashely_id
-                    WHERE szallashelyek.szallashelyek.azonosito = %s
-                """, (adat[0],))
-                camping = cur.fetchone()
-                camping = Camping((camping[0]), (adat[1]), cim, (camping[1]))
-                self.append(camping)
+        try:
+            cur.execute("""
+                SELECT *
+                FROM szallashelyek.szallashelyek
+                INNER JOIN szallashelyek.cimek
+                ON szallashelyek.szallashelyek.azonosito = szallashelyek.cimek.szallashely_id
+            """)
+            adatok = cur.fetchall()
+            for adat in adatok:
+                cim = Cim((adat[5]), (adat[6]), (adat[7]), (adat[8]))
+                if adat[2] == "szálloda":
+                    cur.execute("""
+                        SELECT
+                            szallashelyek.szallashelyek.azonosito,
+                            szallashelyek.epitett_szallashely.ar,
+                            szallashelyek.epitett_szallashely.ertekeles,
+                            szallashelyek.szalloda.wellness
+                        FROM szallashelyek.epitett_szallashely
+                        INNER JOIN szallashelyek.szallashelyek
+                            ON szallashelyek.epitett_szallashely.szallashely_id = szallashelyek.szallashelyek.azonosito
+                        INNER JOIN szallashelyek.szalloda
+                            ON szallashelyek.epitett_szallashely.id = szallashelyek.szalloda.epitett_szallashely_id
+                        WHERE szallashelyek.epitett_szallashely.szallashely_id = %s
+                    """, (adat[0],))
+                    szalloda = cur.fetchone()
+                    szalloda = Szalloda((szalloda[0]), (adat[1]), cim, (szalloda[1]), (szalloda[2]), (szalloda[3]))
+                    self.append(szalloda)
+                elif adat[2] == "panzió":
+                    cur.execute("""
+                        SELECT
+                            szallashelyek.szallashelyek.azonosito,
+                            szallashelyek.epitett_szallashely.ar,
+                            szallashelyek.epitett_szallashely.ertekeles,
+                            szallashelyek.panzio.reggeli
+                        FROM szallashelyek.epitett_szallashely
+                        INNER JOIN szallashelyek.szallashelyek
+                            ON szallashelyek.epitett_szallashely.szallashely_id = szallashelyek.szallashelyek.azonosito
+                        INNER JOIN szallashelyek.panzio
+                            ON szallashelyek.epitett_szallashely.id = szallashelyek.panzio.epitett_szallashely_id
+                        WHERE szallashelyek.epitett_szallashely.szallashely_id = %s
+                    """, (adat[0],))
+                    panzio = cur.fetchone()
+                    panzio = Panzio((panzio[0]), (adat[1]), cim, (panzio[1]), (panzio[2]), (panzio[3]))
+                    self.append(panzio)
+                elif adat[2] == "camping":
+                    cur.execute("""
+                        SELECT
+                            szallashelyek.szallashelyek.azonosito,
+                            szallashelyek.camping.vizpart
+                        FROM szallashelyek.szallashelyek
+                        INNER JOIN szallashelyek.camping
+                            ON szallashelyek.szallashelyek.azonosito = szallashelyek.camping.szallashely_id
+                        WHERE szallashelyek.szallashelyek.azonosito = %s
+                    """, (adat[0],))
+                    camping = cur.fetchone()
+                    camping = Camping((camping[0]), (adat[1]), cim, (camping[1]))
+                    self.append(camping)
+        except psycopg2.Error:
+            conn.rollback()
+            print("Adatbázis betöltése sikertelen.")
+            logging.exception("Adatbázis betöltése sikertelen.")
+            return
 
 
 cim1 = Cim(1014, "Budapest", "Úri utca", "45")
