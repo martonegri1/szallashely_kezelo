@@ -972,10 +972,20 @@ class Foglalasok(list):
     def foglalas_hozzaadasa(self):
         szallashely_id = input("Szálláshely azonosítója: ")
         foglalo_neve = input("Név: ")
-        foglalo_telefonszam = input("Telefonszam: ")
+        while True:
+            foglalo_telefonszam = input("Telefonszam: ").strip()
+
+            if foglalo_telefonszam:
+                break
+            print("A telefonszám megadása kötelező!")
+
         foglalo_email = input("Email: ")
         foglalas_kezdete = input("Foglalás kezdete: ")
         foglalas_vege = input("Foglalás vege: ")
+
+        if not foglalo_neve or not foglalo_email:
+            print("A név és az email cím megadása kötelező!")
+            return
 
         try:
             cur.execute("""
