@@ -970,7 +970,7 @@ class Foglalasok(list):
         super().__init__()
 
     def foglalas_hozzaadasa(self):
-        szallashely_id = input("Azonosító: ")
+        szallashely_id = input("Szálláshely azonosítója: ")
         foglalo_neve = input("Név: ")
         foglalo_telefonszam = input("Telefonszam: ")
         foglalo_email = input("Email: ")
@@ -1366,7 +1366,10 @@ class Felhasznalok(list):
                 logging.warning("Hiba. Már létező felhasználónév.")
                 return
             jelszo = input("Jelszó: ")
-            jelszo_hash = bcrypt.hashpw(jelszo.encode("utf-8"), bcrypt.gensalt())
+            jelszo_hash = bcrypt.hashpw(
+                jelszo.encode("utf-8"),
+                bcrypt.gensalt()
+            ).decode("utf-8")
             jogosultsag = input("Jogosultság (admin/felhasznalo): ")
             jogosultsag = jogosultsag.strip().lower()
 
@@ -1418,9 +1421,7 @@ class Felhasznalok(list):
                 logging.warning("Sikertelen bejelentkezési kísérlet.")
                 return None
 
-            if not bcrypt.checkpw(jelszo.encode("utf-8"),
-                                  adat[2].encode("utf-8")
-            if isinstance(adat[2], str) else adat[2]):
+            if not bcrypt.checkpw(jelszo.encode("utf-8"), adat[2].encode("utf-8")):
                 print("Hibás felhasználónév vagy jelszó.")
                 logging.warning("Sikertelen bejelentkezési kísérlet.")
                 return None
@@ -1482,65 +1483,98 @@ def menu():
     szallashelyek = Szallashelyek()
     foglalasok = Foglalasok()
     kedvezmenyek = Kedvezmenyek()
+    felhasznalok = Felhasznalok()
 
     szallashelyek.szallashelyek_betoltese()
     foglalasok.foglalasok_betoltese()
     kedvezmenyek.kedvezmenyek_betoltese()
+    felhasznalok.felhasznalok_betoltese()
+    szallashelyek.szallashelyek_listazasa(kedvezmenyek)
+    #felhasznalok.felhasznalo_letrehozasa()
 
+    # admin: egri, jelszo: lala
+    # felhasznalo: dani, jelszo: bubu
+
+    bejelentkezett_felhasznalo = felhasznalok.bejelentkezes()
+    if bejelentkezett_felhasznalo is None:
+        return
+
+    jogosultsag = bejelentkezett_felhasznalo.jogosultsag
 
     while True:
-        print("--------------------------------")
+        print("------------------------------")
         print("- - - SZÁLLÁSHELY KEZELŐ - - -")
-        print("--------------------------------")
+        print("------------------------------")
         print("\n1 - Szálláshelyek kezelése")
         print("2 - Foglalások kezelése")
-        print("3 - Kedvezmények kezelése")
-        print("4 - Statisztika")
+
+        if jogosultsag == "admin":
+            print("3 - Kedvezmények kezelése")
+            print("4 - Statisztika")
+            print("5 - Felhasználók kezelése")
+
         print("\n0 - Kilépés")
 
         valasztas = input("\nVálassz: ")
 
         if valasztas == "1":
-            szallashelyek_menu(szallashelyek, kedvezmenyek)
+            szallashelyek_menu(szallashelyek, kedvezmenyek, jogosultsag)
         elif valasztas == "2":
-            foglalasok_menu(foglalasok)
-        elif valasztas == "3":
-            kedvezmenyek_menu(kedvezmenyek)
-        elif valasztas == "4":
+            foglalasok_menu(foglalasok, jogosultsag)
+        elif valasztas == "3" and jogosultsag == "admin":
+            kedvezmenyek_menu(kedvezmenyek, jogosultsag)
+        elif valasztas == "4" and jogosultsag == "admin":
             szallashelyek.szallashelyek_statisztikaja()
+        elif valasztas == "5" and jogosultsag == "admin":
+            felhasznalok_menu(felhasznalok)
         elif valasztas == "0":
-            print("Kilépés...")
-            logging.info("A program sikeresen bezárult.")
-            cur.close()
-            conn.close()
-            break
+            megerosites = input(
+                "Biztosan ki szeretnél lépni? (i/n): "
+            ).strip().lower()
+
+            if megerosites == "i":
+                print("Kilépés...")
+                logging.info("A program sikeresen bezárult.")
+                cur.close()
+                conn.close()
+                break
+            elif megerosites == "n":
+                print("Visszatérés a főmenübe.")
+            else:
+                print("Érvénytelen választás!")
         else:
             print("Hibás választás!")
             logging.warning("Hibás választás!")
 
-def szallashelyek_menu(szallashelyek, kedvezmenyek):
+def szallashelyek_menu(szallashelyek, kedvezmenyek, jogosultsag):
     while True:
         print("\n- - - Szálláshelyek - - -")
-        print("\n1 - Szálláshely hozzáadása")
-        print("2 - Szálláshely törlése")
+
+        if jogosultsag == "admin":
+            print("\n1 - Szálláshely hozzáadása")
+            print("2 - Szálláshely törlése")
+
         print("3 - Szálláshelyek listázása")
         print("4 - Szálláshely keresése")
-        print("5 - Szálláshely módosítása")
+
+        if jogosultsag == "admin":
+            print("5 - Szálláshely módosítása")
+
         print("6 - Szálláshelyek rendezése")
         print("7 - Szálláshelyek szűrése")
         print("\n0 - Vissza a főmenübe")
 
         valasztas = input("\nVálassz: ")
 
-        if valasztas == "1":
+        if valasztas == "1" and jogosultsag == "admin":
             szallashelyek.szallashely_hozzaadasa()
-        elif valasztas == "2":
+        elif valasztas == "2" and jogosultsag == "admin":
             szallashelyek.szallashely_torlese()
         elif valasztas == "3":
             szallashelyek.szallashelyek_listazasa(kedvezmenyek)
         elif valasztas == "4":
             szallashelyek.szallashely_keresese(kedvezmenyek)
-        elif valasztas == "5":
+        elif valasztas == "5" and jogosultsag == "admin":
             szallashelyek.szallashely_modositasa()
         elif valasztas == "6":
             szallashelyek.szallashelyek_rendezese(kedvezmenyek)
@@ -1552,11 +1586,14 @@ def szallashelyek_menu(szallashelyek, kedvezmenyek):
             print("Hibás választás!")
             logging.warning("Hibás választás!")
 
-def foglalasok_menu(foglalasok):
+def foglalasok_menu(foglalasok, jogosultsag):
     while True:
         print("\n- - - Foglalások - - -")
-        print("\n1 - Foglalás hozzáadása")
-        print("2 - Foglalás törlése")
+
+        if jogosultsag == "admin":
+            print("\n1 - Foglalás hozzáadása")
+            print("2 - Foglalás törlése")
+
         print("3 - Foglalások listázása")
         print("4 - Foglalások listázása időszak szerint")
         print("5 - Szálláshely foglalhatóságának ellenőrzése")
@@ -1564,9 +1601,9 @@ def foglalasok_menu(foglalasok):
 
         valasztas = input("\nVálassz: ")
 
-        if valasztas == "1":
+        if valasztas == "1" and jogosultsag == "admin":
             foglalasok.foglalas_hozzaadasa()
-        elif valasztas == "2":
+        elif valasztas == "2" and jogosultsag == "admin":
             foglalasok.foglalas_torlese()
         elif valasztas == "3":
             foglalasok.foglalasok_listazasa()
@@ -1580,19 +1617,22 @@ def foglalasok_menu(foglalasok):
             print("Hibás választás!")
             logging.warning("Hibás választás!")
 
-def kedvezmenyek_menu(kedvezmenyek):
+def kedvezmenyek_menu(kedvezmenyek, jogosultsag):
     while True:
         print("\n- - - Kedvezmények - - -")
-        print("\n1 - Kedvezmény hozzáadása")
-        print("2 - Kedvezmény törlése")
+
+        if jogosultsag == "admin":
+            print("\n1 - Kedvezmény hozzáadása")
+            print("2 - Kedvezmény törlése")
+
         print("3 - Kedvezmények listázása")
         print("\n0 - Vissza a főmenübe")
 
         valasztas = input("Válassz: ")
 
-        if valasztas == "1":
+        if valasztas == "1" and jogosultsag == "admin":
             kedvezmenyek.kedvezmeny_hozzaadasa()
-        elif valasztas == "2":
+        elif valasztas == "2" and jogosultsag == "admin":
             kedvezmenyek.kedvezmeny_torlese()
         elif valasztas == "3":
             kedvezmenyek.kedvezmenyek_listazasa()
@@ -1602,8 +1642,24 @@ def kedvezmenyek_menu(kedvezmenyek):
             print("Hibás választás!")
             logging.warning("Hibás választás!")
 
+def felhasznalok_menu(felhasznalok):
+    while True:
+        print("\n- - - Felhasználók kezelése - - -")
+        print("\n1 - Új felhasználó létrehozása")
+        print("2 - Felhasználók listázása")
+        print("\n0 - Vissza a főmenübe")
 
+        valasztas = input("\nVálassz: ")
 
+        if valasztas == "1":
+            felhasznalok.felhasznalo_letrehozasa()
+        elif valasztas == "2":
+            felhasznalok.felhasznalok_listazasa()
+        elif valasztas == "0":
+            break
+        else:
+            print("Hibás választás!")
+            logging.warning("Hibás választás a felhasználókezelési menüben.")
 
 menu()
 
