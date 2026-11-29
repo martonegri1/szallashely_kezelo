@@ -1,5 +1,6 @@
 import psycopg2
 import logging
+from datetime import date
 
 logging.basicConfig(
     filename="szallashely_naplo.log",
@@ -67,9 +68,11 @@ class Epitett_szallashely(Szallashely):
             raise ValueError("Az ár csak poziív szám lehet!")
         return ar
 
-    def ar_szamitasa(self):
+    def ar_szamitasa(self, kedvezmenyek):
         vegso_ar = self.ar + (self.ar//10 * self.ertekeles)
-        return vegso_ar
+        szazalek = kedvezmenyek.ervenyes_kedvezmeny(self.azonosito)
+        csokkentett_ar = vegso_ar - ((vegso_ar // 100) * szazalek)
+        return csokkentett_ar
 
 
 class Szalloda(Epitett_szallashely):
@@ -102,12 +105,15 @@ class Camping(Szallashely):
             raise ValueError("Csak igen vagy nem lehet!")
         return vizpart
 
-    def ar_szamitasa(self):
+    def ar_szamitasa(self, kedvezmenyek):
         if self.vizpart:
             ar = 5000
         else:
             ar = 3500
-        return ar
+
+        szazalek = kedvezmenyek.ervenyes_kedvezmeny(self.azonosito)
+        vegso_ar = ar - ((ar // 100) * szazalek)
+        return vegso_ar
 
 class Cim():
     def __init__(self, iranyitoszam, telepules, kozterulet_neve, hazszam):
@@ -441,21 +447,22 @@ class Szallashelyek(list):
             print("Azonosító nem található.")
             logging.warning("Adatbázisból törlés. Hiba. Azonosító nem található.")
 
-    def szallashelyek_listazasa(self, szallashely=None):
+    def szallashelyek_listazasa(self, kedvezmenyek, szallashely=None):
         if szallashely is None:
             for szallashely in self:
                 print(f"Azonosító: {szallashely.azonosito}")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
-                    print(f"Ár: {szallashely.ar}")
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
                     print(f"Wellness: {'van' if szallashely.wellness else 'nincs'}")
                 elif isinstance(szallashely, Panzio):
-                    print(f"Ár: {szallashely.ar}")
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
                     print(f"Reggeli: {'van' if szallashely.reggeli else 'nincs'}")
                 elif isinstance(szallashely, Camping):
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Vízpart: {'van' if szallashely.vizpart else 'nincs'}")
                 print("-" * 40)
 
@@ -465,14 +472,15 @@ class Szallashelyek(list):
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
-                    print(f"Ár: {szallashely.ar}")
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
                     print(f"Wellness: {szallashely.wellness}")
                 elif isinstance(szallashely, Panzio):
-                    print(f"Ár: {szallashely.ar}")
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
                     print(f"Reggeli: {szallashely.reggeli}")
                 elif isinstance(szallashely, Camping):
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Vízpart: {szallashely.vizpart}")
                 print("-" * 40)
 
@@ -483,22 +491,23 @@ class Szallashelyek(list):
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
-                    print(f"Ár: {szallashely.ar}")
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
                     print(f"Wellness: {szallashely.wellness}")
                 elif isinstance(szallashely, Panzio):
-                    print(f"Ár: {szallashely.ar}")
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
                     print(f"Reggeli: {szallashely.reggeli}")
                 elif isinstance(szallashely, Camping):
+                    print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Vízpart: {szallashely.vizpart}")
                 print("-" * 40)
 
-    def szallashely_keresese(self):
+    def szallashely_keresese(self, kedvezmenyek):
         azonosito = input("Azonosito: ")
         for szallashely in self:
             if azonosito == szallashely.azonosito:
-                self.szallashelyek_listazasa(szallashely)
+                self.szallashelyek_listazasa(kedvezmenyek, szallashely)
                 return
         else:
             print("Azonosító nem található.")
@@ -795,19 +804,19 @@ class Szallashelyek(list):
             print("Azonosító nem található.")
             logging.warning("Módosítás. Hiba. Nem létező azonosító.")
 
-    def szallashelyek_rendezese(self):
+    def szallashelyek_rendezese(self, kedvezmenyek):
         print("1 - Azonosító szerint")
         print("2 - Fajta szerint")
         rendezes = input("Add meg a rendezés szempontját: ")
 
         if rendezes == "1":
             rendezett_azonosito = sorted(self, key=lambda x:x.azonosito, reverse=False)
-            self.szallashelyek_listazasa(rendezett_azonosito)
+            self.szallashelyek_listazasa(kedvezmenyek, rendezett_azonosito)
         elif rendezes == "2":
             rendezett_fajta = sorted(self, key=lambda x:x.fajta, reverse=False)
-            self.szallashelyek_listazasa(rendezett_fajta)
+            self.szallashelyek_listazasa(kedvezmenyek, rendezett_fajta)
 
-    def szallashelyek_szurese(self):
+    def szallashelyek_szurese(self, kedvezmenyek):
         print("1 - Azonosító alapján")
         print("2 - Fajta alapján")
         print("3 - Típus alapján")
@@ -819,7 +828,7 @@ class Szallashelyek(list):
             for szallashely in self:
                 if azonosito == szallashely.azonosito:
                     talalat = True
-                    self.szallashelyek_listazasa(szallashely)
+                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
             if not talalat:
                 print("A keresett azonosító nem található.")
                 return
@@ -829,7 +838,7 @@ class Szallashelyek(list):
             for szallashely in self:
                 if fajta == szallashely.fajta:
                     talalat = True
-                    self.szallashelyek_listazasa(szallashely)
+                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
             if not talalat:
                 print("A keresett fajta nem található.")
                 return
@@ -839,15 +848,15 @@ class Szallashelyek(list):
             for szallashely in self:
                 if tipus == "Szalloda" and isinstance(szallashely, Szalloda):
                     talalat = True
-                    self.szallashelyek_listazasa(szallashely)
+                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
 
                 elif tipus == "Panzio" and isinstance(szallashely, Panzio):
                     talalat = True
-                    self.szallashelyek_listazasa(szallashely)
+                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
 
                 elif tipus == "Camping" and isinstance(szallashely, Camping):
                     talalat = True
-                    self.szallashelyek_listazasa(szallashely)
+                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
 
             if not talalat:
                 print("A keresett típus nem található.")
@@ -1175,7 +1184,11 @@ class Kedvezmenyek(list):
 
     def kedvezmeny_hozzaadasa(self):
         szallashely_id = input("Szálláshely azonosítója: ")
-        szazalek = int(input("Kedvezmény mértéke (%): "))
+        try:
+            szazalek = int(input("Kedvezmény mértéke (%): "))
+        except ValueError:
+            print("Hiba! Csak egész szám adható meg!")
+            logging.warning("Kedvezmény hozzáadása. Hibás bemenet.")
         kedvezmeny_kezdete = input("Kedvezmény kezdete (ÉÉÉÉ-HH-NN): ")
         kedvezmeny_vege = input("Kedvezmény vége (ÉÉÉÉ-HH-NN): ")
 
@@ -1189,6 +1202,19 @@ class Kedvezmenyek(list):
             if cur.fetchone() is None:
                 print("Szálláshely nem található.")
                 logging.warning("kedvezmény hozzáadása. Nem létező szálláshely.")
+                return
+
+            cur.execute("""
+                SELECT id
+                FROM szallashelyek.kedvezmenyek
+                WHERE szallashely_id = %s
+                AND kedvezmeny_kezdete < %s
+                AND kedvezmeny_vege > %s
+            """, (szallashely_id, kedvezmeny_vege, kedvezmeny_kezdete))
+
+            if cur.fetchone() is not None:
+                print("Erre az időszakra már van kedvezmény rögzítve.")
+                logging.warning("Átfedő kedvezmény rögzítésének kísérlete.")
                 return
 
             cur.execute("""
@@ -1298,6 +1324,16 @@ class Kedvezmenyek(list):
             logging.exception("kedvezmények betöltése eikertelen.")
             return
 
+    def ervenyes_kedvezmeny(self, szallashely_id):
+        mai_datum = date.today()
+
+        for kedvezmeny in self:
+            if kedvezmeny.szallashely_id == szallashely_id:
+                if kedvezmeny.kedvezmeny_kezdete <= mai_datum <= kedvezmeny.kedvezmeny_vege:
+                    return kedvezmeny.szazalek
+        return 0
+
+
 
 cim1 = Cim(1014, "Budapest", "Úri utca", "45")
 cim2 = Cim(1221, "Budapest", "Kocsis utca", "32/A")
@@ -1329,7 +1365,7 @@ def menu():
         valasztas = input("\nVálassz: ")
 
         if valasztas == "1":
-            szallashelyek_menu(szallashelyek)
+            szallashelyek_menu(szallashelyek, kedvezmenyek)
         elif valasztas == "2":
             foglalasok_menu(foglalasok)
         elif valasztas == "3":
@@ -1346,7 +1382,7 @@ def menu():
             print("Hibás választás!")
             logging.warning("Hibás választás!")
 
-def szallashelyek_menu(szallashelyek):
+def szallashelyek_menu(szallashelyek, kedvezmenyek):
     while True:
         print("\n- - - Szálláshelyek - - -")
         print("\n1 - Szálláshely hozzáadása")
@@ -1365,15 +1401,15 @@ def szallashelyek_menu(szallashelyek):
         elif valasztas == "2":
             szallashelyek.szallashely_torlese()
         elif valasztas == "3":
-            szallashelyek.szallashelyek_listazasa()
+            szallashelyek.szallashelyek_listazasa(kedvezmenyek)
         elif valasztas == "4":
-            szallashelyek.szallashely_keresese()
+            szallashelyek.szallashely_keresese(kedvezmenyek)
         elif valasztas == "5":
             szallashelyek.szallashely_modositasa()
         elif valasztas == "6":
-            szallashelyek.szallashelyek_rendezese()
+            szallashelyek.szallashelyek_rendezese(kedvezmenyek)
         elif valasztas == "7":
-            szallashelyek.szallashelyek_szurese()
+            szallashelyek.szallashelyek_szurese(kedvezmenyek)
         elif valasztas == "0":
             return
         else:
@@ -1419,7 +1455,7 @@ def kedvezmenyek_menu(kedvezmenyek):
         valasztas = input("Válassz: ")
 
         if valasztas == "1":
-            kedvezmenyek.kedvezmeny_hozzadasa()
+            kedvezmenyek.kedvezmeny_hozzaadasa()
         elif valasztas == "2":
             kedvezmenyek.kedvezmeny_torlese()
         elif valasztas == "3":
