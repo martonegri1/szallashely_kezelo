@@ -498,7 +498,7 @@ class Szallashelyek(list):
         azonosito = input("Azonosito: ")
         for szallashely in self:
             if azonosito == szallashely.azonosito:
-                szallashely.szallashelyek_listazasa(szallashely)
+                self.szallashelyek_listazasa(szallashely)
                 return
         else:
             print("Azonosító nem található.")
@@ -802,10 +802,10 @@ class Szallashelyek(list):
 
         if rendezes == "1":
             rendezett_azonosito = sorted(self, key=lambda x:x.azonosito, reverse=False)
-            self.szallashely_listazasa(rendezett_azonosito)
+            self.szallashelyek_listazasa(rendezett_azonosito)
         elif rendezes == "2":
             rendezett_fajta = sorted(self, key=lambda x:x.fajta, reverse=False)
-            self.szallashely_listazasa(rendezett_fajta)
+            self.szallashelyek_listazasa(rendezett_fajta)
 
     def szallashelyek_szurese(self):
         print("1 - Azonosító alapján")
@@ -819,7 +819,7 @@ class Szallashelyek(list):
             for szallashely in self:
                 if azonosito == szallashely.azonosito:
                     talalat = True
-                    self.szallashely_listazasa(szallashely)
+                    self.szallashelyek_listazasa(szallashely)
             if not talalat:
                 print("A keresett azonosító nem található.")
                 return
@@ -829,7 +829,7 @@ class Szallashelyek(list):
             for szallashely in self:
                 if fajta == szallashely.fajta:
                     talalat = True
-                    self.szallashely_listazasa(szallashely)
+                    self.szallashelyek_listazasa(szallashely)
             if not talalat:
                 print("A keresett fajta nem található.")
                 return
@@ -839,15 +839,15 @@ class Szallashelyek(list):
             for szallashely in self:
                 if tipus == "Szalloda" and isinstance(szallashely, Szalloda):
                     talalat = True
-                    self.szallashely_listazasa(szallashely)
+                    self.szallashelyek_listazasa(szallashely)
 
                 elif tipus == "Panzio" and isinstance(szallashely, Panzio):
                     talalat = True
-                    self.szallashely_listazasa(szallashely)
+                    self.szallashelyek_listazasa(szallashely)
 
                 elif tipus == "Camping" and isinstance(szallashely, Camping):
                     talalat = True
-                    self.szallashely_listazasa(szallashely)
+                    self.szallashelyek_listazasa(szallashely)
 
             if not talalat:
                 print("A keresett típus nem található.")
@@ -1003,6 +1003,7 @@ class Foglalasok(list):
             conn.commit()
 
             uj_foglalas = Foglalas(
+                foglalas_id,
                 szallashely_id,
                 foglalo_neve,
                 foglalo_telefonszam,
@@ -1019,7 +1020,13 @@ class Foglalasok(list):
             return
 
     def foglalas_torlese(self):
-        azonosito = input("Azonosító: ")
+        try:
+            azonosito = int(input("Azonosító: "))
+        except ValueError:
+            print("Hibás azonosító.")
+            logging.warning("Foglalás törlése. Hibás bemenet.")
+            return
+
         for foglalas in self:
             if azonosito == foglalas.id:
                 try:
@@ -1108,7 +1115,7 @@ class Foglalasok(list):
                 SELECT id
                     FROM szallashelyek.foglalasok
                 WHERE szallashely_id = %s AND foglalas_kezdete < %s AND foglalas_vege > %s
-            """, (szallashely_id, kezdet, veg))
+            """, (szallashely_id, veg, kezdet))
 
             foglalas = cur.fetchone()
 
@@ -1121,6 +1128,174 @@ class Foglalasok(list):
             conn.rollback()
             print("Ellenőrzés sikertelen.")
             logging.exception("Foglalhatóság ellenőrzése sikertelen.")
+            return
+
+    def foglalasok_betoltese(self):
+        try:
+            cur.execute("""
+                SELECT *
+                    FROM szallashelyek.foglalasok
+            """)
+            foglalasok = cur.fetchall()
+
+            for foglalas in oglalasok:
+                uj_foglalas = Foglalas(
+                    foglalas[0],
+                    foglalas[1],
+                    foglalas[2],
+                    foglalas[3],
+                    foglalas[4],
+                    foglalas[5],
+                    foglalas[6]
+                )
+                self.append(uj_foglalas)
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Foglalások betöltése sikertelen.")
+            logging.exception("Foglalások betöltése sikertelen.")
+            return
+
+class Kedvezmeny:
+    def __init__(self,
+                 id,
+                 szallashely_id,
+                 szazalek,
+                 kedvezmeny_kezdete,
+                 kedvezmeny_vege):
+        self.id = id
+        self.szallashely_id = szallashely_id
+        self.szazalek = szazalek
+        self.kedvezmeny_kezdete = kedvezmeny_kezdete
+        self.kedvezmeny_vege = kedvezmeny_vege
+
+class Kedvezmenyek(list):
+    def __init__(self):
+        super().__init__()
+
+    def kedvezmeny_hozzaadasa(self):
+        szallashely_id = input("Szálláshely azonosítója: ")
+        szazalek = int(input("Kedvezmény mértéke (%): "))
+        kedvezmeny_kezdete = input("Kedvezmény kezdete (ÉÉÉÉ-HH-NN): ")
+        kedvezmeny_vege = input("Kedvezmény vége (ÉÉÉÉ-HH-NN): ")
+
+        try:
+            cur.execute("""
+                SELECT azonosito
+                    FROM szallashelyek.szallashelyek
+                WHERE azonosito = %s
+            """, (szallashely_id,))
+
+            if cur.fetchone() is None:
+                print("Szálláshely nem található.")
+                logging.warning("kedvezmény hozzáadása. Nem létező szálláshely.")
+                return
+
+            cur.execute("""
+                INSERT INTO szallashelyek.kedvezmenyek(
+                    szallashely_id,
+                    szazalek,
+                    kedvezmeny_kezdete,
+                    kedvezmeny_vege
+                )
+                VALUES (%s, %s, %s, %s)
+                RETURNING id
+            """, (
+                szallashely_id,
+                szazalek,
+                kedvezmeny_kezdete,
+                kedvezmeny_vege
+            ))
+
+            kedvezmeny_id = cur.fetchone()[0]
+            conn.commit()
+
+            uj_kedvezmeny = Kedvezmeny(
+                kedvezmeny_id,
+                szallashely_id,
+                szazalek,
+                kedvezmeny_kezdete,
+                kedvezmeny_vege
+            )
+
+            self.append(uj_kedvezmeny)
+
+            print("Kedvezmény sikeresen hozzáadva.")
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("A kedvezmény mentése sikertelen.")
+            logging.exception("A kedvezmény mentése sikertelen.")
+            return
+
+    def kedvezmeny_torlese(self):
+        try:
+            azonosito = int(input("Kedvezmény azonosítója: "))
+
+            for kedvezmeny in self:
+                if azonosito == kedvezmeny.id:
+                    cur.execute("""
+                        DELETE FROM szallashelyek.kedvezmenyek
+                        WHERE id = %s
+                    """, (kedvezmeny.id,))
+
+                    conn.commit()
+                    self.remove(kedvezmeny)
+
+                    print("Kedvezmény törlése sikeres.")
+                    return
+
+            else:
+                print("Kedvezmény nem található.")
+                logging.warning("Kedvezmény törlése. Nem létező kedvezmény.")
+
+        except ValueError:
+            print("Érvénytelen azonosító.")
+            logging.warning("Kedvezmény törlése. Érvénytelen azonosító.")
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Kedvezmény törlése sikertelen.")
+            logging.exception("Kedvezmény törlése sikertelen.")
+            return
+
+    def kedvezmenyek_listazasa(self):
+        if not self:
+            print("Nem található kedvezmény a rendszerben.")
+            return
+
+        for kedvezmeny in self:
+            print(f"Kedvezmény azonosítója: {kedvezmeny.id}")
+            print(f"Szálláshely azonosítója: {kedvezmeny.szallashely_id}")
+            print(f"Kedvezmény mértéke: {kedvezmeny.szazalek}%")
+            print(f"Kedvezmény kezdete: {kedvezmeny.kedvezmeny_kezdete}")
+            print(f"Kedvezmény vége: {kedvezmeny.kedvezmeny_vege}")
+            print("-" * 40)
+
+    def kedvezmenyek_betoltese(self):
+        try:
+            cur.execute("""
+                SELECT *
+                    FROM szallashelyek.kedvezmenyek
+            """)
+
+            kedvezmenyek = cur.fetchall()
+
+            for kedvezmeny in kedvezmenyek:
+                uj_kedvezmeny = Kedvezmeny(
+                    kedvezmeny[0],
+                    kedvezmeny[1],
+                    kedvezmeny[2],
+                    kedvezmeny[3],
+                    kedvezmeny[4]
+                )
+
+                self.append(uj_kedvezmeny)
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Kedvezmények betöltése sikertelen.")
+            logging.exception("kedvezmények betöltése eikertelen.")
             return
 
 
