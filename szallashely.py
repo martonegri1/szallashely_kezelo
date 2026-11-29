@@ -1334,139 +1334,6 @@ class Kedvezmenyek(list):
                     return kedvezmeny.szazalek
         return 0
 
-
-
-cim1 = Cim(1014, "Budapest", "Úri utca", "45")
-cim2 = Cim(1221, "Budapest", "Kocsis utca", "32/A")
-cim3 = Cim(2324, "Fonyód", "Kossuth utca", "21-22")
-szalloda1 = Szalloda("SZAL0001", "üzleti", cim1, 20000, 5, True)
-panzio1 = Panzio("PANZ0001", "sport", cim2, 18000, 4, True )
-camping1 = Camping("CAMP0001", "egyéb", cim3, False)
-
-def menu():
-    szallashelyek = Szallashelyek()
-    foglalasok = Foglalasok()
-    kedvezmenyek = Kedvezmenyek()
-
-    szallashelyek.szallashelyek_betoltese()
-    foglalasok.foglalasok_betoltese()
-    kedvezmenyek.kedvezmenyek_betoltese()
-
-
-    while True:
-        print("--------------------------------")
-        print("- - - SZÁLLÁSHELY KEZELŐ - - -")
-        print("--------------------------------")
-        print("\n1 - Szálláshelyek kezelése")
-        print("2 - Foglalások kezelése")
-        print("3 - Kedvezmények kezelése")
-        print("4 - Statisztika")
-        print("\n0 - Kilépés")
-
-        valasztas = input("\nVálassz: ")
-
-        if valasztas == "1":
-            szallashelyek_menu(szallashelyek, kedvezmenyek)
-        elif valasztas == "2":
-            foglalasok_menu(foglalasok)
-        elif valasztas == "3":
-            kedvezmenyek_menu(kedvezmenyek)
-        elif valasztas == "4":
-            szallashelyek.szallashelyek_statisztikaja()
-        elif valasztas == "0":
-            print("Kilépés...")
-            logging.info("A program sikeresen bezárult.")
-            cur.close()
-            conn.close()
-            break
-        else:
-            print("Hibás választás!")
-            logging.warning("Hibás választás!")
-
-def szallashelyek_menu(szallashelyek, kedvezmenyek):
-    while True:
-        print("\n- - - Szálláshelyek - - -")
-        print("\n1 - Szálláshely hozzáadása")
-        print("2 - Szálláshely törlése")
-        print("3 - Szálláshelyek listázása")
-        print("4 - Szálláshely keresése")
-        print("5 - Szálláshely módosítása")
-        print("6 - Szálláshelyek rendezése")
-        print("7 - Szálláshelyek szűrése")
-        print("\n0 - Vissza a főmenübe")
-
-        valasztas = input("\nVálassz: ")
-
-        if valasztas == "1":
-            szallashelyek.szallashely_hozzaadasa()
-        elif valasztas == "2":
-            szallashelyek.szallashely_torlese()
-        elif valasztas == "3":
-            szallashelyek.szallashelyek_listazasa(kedvezmenyek)
-        elif valasztas == "4":
-            szallashelyek.szallashely_keresese(kedvezmenyek)
-        elif valasztas == "5":
-            szallashelyek.szallashely_modositasa()
-        elif valasztas == "6":
-            szallashelyek.szallashelyek_rendezese(kedvezmenyek)
-        elif valasztas == "7":
-            szallashelyek.szallashelyek_szurese(kedvezmenyek)
-        elif valasztas == "0":
-            return
-        else:
-            print("Hibás választás!")
-            logging.warning("Hibás választás!")
-
-def foglalasok_menu(foglalasok):
-    while True:
-        print("\n- - - Foglalások - - -")
-        print("\n1 - Foglalás hozzáadása")
-        print("2 - Foglalás törlése")
-        print("3 - Foglalások listázása")
-        print("4 - Foglalások listázása időszak szerint")
-        print("5 - Szálláshely foglalhatóságának ellenőrzése")
-        print("\n0 - Vissza a főmenübe")
-
-        valasztas = input("\nVálassz: ")
-
-        if valasztas == "1":
-            foglalasok.foglalas_hozzaadasa()
-        elif valasztas == "2":
-            foglalasok.foglalas_torlese()
-        elif valasztas == "3":
-            foglalasok.foglalasok_listazasa()
-        elif valasztas == "4":
-            foglalasok.foglalasok_listazasa_idoszak_szerint()
-        elif valasztas == "5":
-            foglalasok.szallashely_foglalhatosaganak_ellenorzese()
-        elif valasztas == "0":
-            return
-        else:
-            print("Hibás választás!")
-            logging.warning("Hibás választás!")
-
-def kedvezmenyek_menu(kedvezmenyek):
-    while True:
-        print("\n- - - Kedvezmények - - -")
-        print("\n1 - Kedvezmény hozzáadása")
-        print("2 - Kedvezmény törlése")
-        print("3 - Kedvezmények listázása")
-        print("\n0 - Vissza a főmenübe")
-
-        valasztas = input("Válassz: ")
-
-        if valasztas == "1":
-            kedvezmenyek.kedvezmeny_hozzaadasa()
-        elif valasztas == "2":
-            kedvezmenyek.kedvezmeny_torlese()
-        elif valasztas == "3":
-            kedvezmenyek.kedvezmenyek_listazasa()
-        elif valasztas == "0":
-            return
-        else:
-            print("Hibás választás!")
-            logging.warning("Hibás választás!")
-
 class Felhasznalo():
     def __init__(self, id, felhasznalonev, jelszo, jogosultsag):
         self.id = id
@@ -1601,6 +1468,141 @@ class Felhasznalok(list):
             print(f"Felhasználónév: {felhasznalo.felhasznalonev}")
             print(f"Jogosultság: {felhasznalo.jogosultsag}")
             print("-" * 40)
+
+
+
+cim1 = Cim(1014, "Budapest", "Úri utca", "45")
+cim2 = Cim(1221, "Budapest", "Kocsis utca", "32/A")
+cim3 = Cim(2324, "Fonyód", "Kossuth utca", "21-22")
+szalloda1 = Szalloda("SZAL0001", "üzleti", cim1, 20000, 5, True)
+panzio1 = Panzio("PANZ0001", "sport", cim2, 18000, 4, True )
+camping1 = Camping("CAMP0001", "egyéb", cim3, False)
+
+def menu():
+    szallashelyek = Szallashelyek()
+    foglalasok = Foglalasok()
+    kedvezmenyek = Kedvezmenyek()
+
+    szallashelyek.szallashelyek_betoltese()
+    foglalasok.foglalasok_betoltese()
+    kedvezmenyek.kedvezmenyek_betoltese()
+
+
+    while True:
+        print("--------------------------------")
+        print("- - - SZÁLLÁSHELY KEZELŐ - - -")
+        print("--------------------------------")
+        print("\n1 - Szálláshelyek kezelése")
+        print("2 - Foglalások kezelése")
+        print("3 - Kedvezmények kezelése")
+        print("4 - Statisztika")
+        print("\n0 - Kilépés")
+
+        valasztas = input("\nVálassz: ")
+
+        if valasztas == "1":
+            szallashelyek_menu(szallashelyek, kedvezmenyek)
+        elif valasztas == "2":
+            foglalasok_menu(foglalasok)
+        elif valasztas == "3":
+            kedvezmenyek_menu(kedvezmenyek)
+        elif valasztas == "4":
+            szallashelyek.szallashelyek_statisztikaja()
+        elif valasztas == "0":
+            print("Kilépés...")
+            logging.info("A program sikeresen bezárult.")
+            cur.close()
+            conn.close()
+            break
+        else:
+            print("Hibás választás!")
+            logging.warning("Hibás választás!")
+
+def szallashelyek_menu(szallashelyek, kedvezmenyek):
+    while True:
+        print("\n- - - Szálláshelyek - - -")
+        print("\n1 - Szálláshely hozzáadása")
+        print("2 - Szálláshely törlése")
+        print("3 - Szálláshelyek listázása")
+        print("4 - Szálláshely keresése")
+        print("5 - Szálláshely módosítása")
+        print("6 - Szálláshelyek rendezése")
+        print("7 - Szálláshelyek szűrése")
+        print("\n0 - Vissza a főmenübe")
+
+        valasztas = input("\nVálassz: ")
+
+        if valasztas == "1":
+            szallashelyek.szallashely_hozzaadasa()
+        elif valasztas == "2":
+            szallashelyek.szallashely_torlese()
+        elif valasztas == "3":
+            szallashelyek.szallashelyek_listazasa(kedvezmenyek)
+        elif valasztas == "4":
+            szallashelyek.szallashely_keresese(kedvezmenyek)
+        elif valasztas == "5":
+            szallashelyek.szallashely_modositasa()
+        elif valasztas == "6":
+            szallashelyek.szallashelyek_rendezese(kedvezmenyek)
+        elif valasztas == "7":
+            szallashelyek.szallashelyek_szurese(kedvezmenyek)
+        elif valasztas == "0":
+            return
+        else:
+            print("Hibás választás!")
+            logging.warning("Hibás választás!")
+
+def foglalasok_menu(foglalasok):
+    while True:
+        print("\n- - - Foglalások - - -")
+        print("\n1 - Foglalás hozzáadása")
+        print("2 - Foglalás törlése")
+        print("3 - Foglalások listázása")
+        print("4 - Foglalások listázása időszak szerint")
+        print("5 - Szálláshely foglalhatóságának ellenőrzése")
+        print("\n0 - Vissza a főmenübe")
+
+        valasztas = input("\nVálassz: ")
+
+        if valasztas == "1":
+            foglalasok.foglalas_hozzaadasa()
+        elif valasztas == "2":
+            foglalasok.foglalas_torlese()
+        elif valasztas == "3":
+            foglalasok.foglalasok_listazasa()
+        elif valasztas == "4":
+            foglalasok.foglalasok_listazasa_idoszak_szerint()
+        elif valasztas == "5":
+            foglalasok.szallashely_foglalhatosaganak_ellenorzese()
+        elif valasztas == "0":
+            return
+        else:
+            print("Hibás választás!")
+            logging.warning("Hibás választás!")
+
+def kedvezmenyek_menu(kedvezmenyek):
+    while True:
+        print("\n- - - Kedvezmények - - -")
+        print("\n1 - Kedvezmény hozzáadása")
+        print("2 - Kedvezmény törlése")
+        print("3 - Kedvezmények listázása")
+        print("\n0 - Vissza a főmenübe")
+
+        valasztas = input("Válassz: ")
+
+        if valasztas == "1":
+            kedvezmenyek.kedvezmeny_hozzaadasa()
+        elif valasztas == "2":
+            kedvezmenyek.kedvezmeny_torlese()
+        elif valasztas == "3":
+            kedvezmenyek.kedvezmenyek_listazasa()
+        elif valasztas == "0":
+            return
+        else:
+            print("Hibás választás!")
+            logging.warning("Hibás választás!")
+
+
 
 
 menu()
