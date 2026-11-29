@@ -1,6 +1,7 @@
 import psycopg2
 import logging
 from datetime import date
+import bcrypt
 
 logging.basicConfig(
     filename="szallashely_naplo.log",
@@ -1465,6 +1466,142 @@ def kedvezmenyek_menu(kedvezmenyek):
         else:
             print("Hibás választás!")
             logging.warning("Hibás választás!")
+
+class Felhasznalo():
+    def __init__(self, id, felhasznalonev, jelszo, jogosultsag):
+        self.id = id
+        self.felhasznalonev = felhasznalonev
+        self.jelszo = jelszo
+        self.jogosultsag = jogosultsag
+
+class Felhasznalok(list):
+    def __init__(self):
+        super().__init__()
+
+    def felhasznalo_letrehozasa(self):
+        print(" - Felhasználó létrehozása - ")
+
+        try:
+            felhasznalonev = input("\nFelhasználónév: ")
+            if not felhasznalonev.strip():
+                print("A felhasználónév nem lehet üres.")
+                return
+            felhasznalonev = felhasznalonev.strip()
+
+            cur.execute("""
+            SELECT id
+                FROM szallashelyek.felhasznalok
+            WHERE felhasznalonev = %s
+            """, (felhasznalonev,))
+
+            if cur.fetchone() is not None:
+                print("Ez a felhasználónév már foglalt.")
+                logging.warning("Hiba. Már létező felhasználónév.")
+                return
+            jelszo = input("Jelszó: ")
+            jelszo_hash = bcrypt.hashpw(jelszo.encode("utf-8"), bcrypt.gensalt())
+            jogosultsag = input("Jogosultság (admin/felhasznalo): ")
+            jogosultsag = jogosultsag.strip().lower()
+
+            if jogosultsag not in ("admin", "felhasznalo"):
+                print("Érvénytelen jogosultság.")
+                logging.warning("Hiba. Érvénytelen jogosultság megadása.")
+                return
+
+
+            cur.execute("""
+                INSERT INTO szallashelyek.felhasznalok(
+                felhasznalonev, jelszo, jogosultsag)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, (felhasznalonev, jelszo_hash, jogosultsag))
+            felhasznalo_id = cur.fetchone()[0]
+            conn.commit()
+
+            uj_felhasznalo = Felhasznalo(
+                felhasznalo_id,
+                felhasznalonev,
+                jelszo_hash,
+                jogosultsag
+            )
+            self.append(uj_felhasznalo)
+        except psycopg2.Error:
+            conn.rollback()
+            print("Felhasználó létrehozása sikertelen.")
+            logging.exception("Felhasználó létrehozása sikertelen.")
+            return
+
+    def bejelentkezes(self):
+        print(" - Bejelentkezés - ")
+
+        felhasznalonev = input("\nFelhasználónév: ").strip()
+        jelszo = input("Jelszó: ")
+
+        try:
+            cur.execute("""
+                SELECT id, felhasznalonev, jelszo, jogosultsag
+                FROM szallashelyek.felhasznalok
+                WHERE felhasznalonev = %s
+            """, (felhasznalonev,))
+
+            adat = cur.fetchone()
+
+            if adat is None:
+                print("Hibás felhasználónév vagy jelszó.")
+                logging.warning("Sikertelen bejelentkezési kísérlet.")
+                return None
+
+            if not bcrypt.checkpw(jelszo.encode("utf-8"),
+                                  adat[2].encode("utf-8")
+            if isinstance(adat[2], str) else adat[2]):
+                print("Hibás felhasználónév vagy jelszó.")
+                logging.warning("Sikertelen bejelentkezési kísérlet.")
+                return None
+
+            felhasznalo = Felhasznalo(
+                adat[0],
+                adat[1],
+                adat[2],
+                adat[3]
+            )
+
+            print(f"Sikeres bejelentkezés! Üdvözöllek, {felhasznalo.felhasznalonev}!")
+            logging.info(f"Sikeres bejelentkezés: {felhasznalo.felhasznalonev}")
+
+            return felhasznalo
+
+        except psycopg2.Error:
+            conn.rollback()
+            print("Bejelentkezés sikertelen adatbázishiba miatt.")
+            logging.exception("Bejelentkezési adatbázishiba.")
+            return None
+
+    def felhasznalok_betoltese(self):
+        try:
+            cur.execute("""
+            SELECT * FROM szallashelyek.felhasznalok
+        """)
+            adatok = cur.fetchall()
+            for adat in adatok:
+                felhasznalo = Felhasznalo(adat[0], adat[1], adat[2], adat[3])
+                self.append(felhasznalo)
+        except psycopg2.Error:
+            conn.rollback()
+            print("Felhasználók betöltése sikertelen.")
+            logging.exception("Felhasználók betöltése sikertelen.")
+            return
+
+    def felhasznalok_listazasa(self):
+        if not self:
+            print("Nem található felhasználó a rendszerben.")
+            return
+
+        for felhasznalo in self:
+            print(f"Azonosító: {felhasznalo.id}")
+            print(f"Felhasználónév: {felhasznalo.felhasznalonev}")
+            print(f"Jogosultság: {felhasznalo.jogosultsag}")
+            print("-" * 40)
+
 
 menu()
 
