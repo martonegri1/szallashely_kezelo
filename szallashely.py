@@ -456,6 +456,12 @@ class Szallashelyek(list):
             print("-------------------------")
             for szallashely in self:
                 print(f"\nAzonosító: {szallashely.azonosito}")
+                if isinstance(szallashely, Szalloda):
+                    print("Típus: Szálloda")
+                elif isinstance(szallashely, Panzio):
+                    print("Típus: Panzió")
+                elif isinstance(szallashely, Camping):
+                    print("Típus: Camping")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
@@ -476,6 +482,12 @@ class Szallashelyek(list):
             print("-------------------------")
             for szallashely in szallashely:
                 print(f"\nAzonosító: {szallashely.azonosito}")
+                if isinstance(szallashely, Szalloda):
+                    print("Típus: Szálloda")
+                elif isinstance(szallashely, Panzio):
+                    print("Típus: Panzió")
+                elif isinstance(szallashely, Camping):
+                    print("Típus: Camping")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
@@ -497,6 +509,12 @@ class Szallashelyek(list):
             print("-------------------------")
             for szallashely in szallashely:
                 print(f"\nAzonosító: {szallashely.azonosito}")
+                if isinstance(szallashely, Szalloda):
+                    print("Típus: Szálloda")
+                elif isinstance(szallashely, Panzio):
+                    print("Típus: Panzió")
+                elif isinstance(szallashely, Camping):
+                    print("Típus: Camping")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
@@ -826,50 +844,55 @@ class Szallashelyek(list):
             self.szallashelyek_listazasa(kedvezmenyek, rendezett_fajta)
 
     def szallashelyek_szurese(self, kedvezmenyek):
+        szuresi_feltetelek = {
+            "1": (
+                "Azonosító: ",
+                lambda szallashely, ertek: szallashely.azonosito == ertek
+            ),
+            "2": (
+                "Fajta: ",
+                lambda szallashely, ertek: szallashely.fajta == ertek
+            ),
+            "3": (
+                "Típus (Szalloda/Panzio/Camping): ",
+                lambda szallashely, ertek: (
+                        (ertek == "Szalloda" and isinstance(szallashely, Szalloda))
+                        or (ertek == "Panzio" and isinstance(szallashely, Panzio))
+                        or (ertek == "Camping" and isinstance(szallashely, Camping))
+                )
+            )
+        }
+
         print("1 - Azonosító alapján")
         print("2 - Fajta alapján")
         print("3 - Típus alapján")
+
         szures = input("Válassz: ")
 
-        if szures == "1":
-            azonosito = input("Azonosító: ")
-            talalat = False
-            for szallashely in self:
-                if azonosito == szallashely.azonosito:
-                    talalat = True
-                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
-            if not talalat:
-                print("A keresett azonosító nem található.")
-                return
-        elif szures == "2":
-            fajta = input("Fajta: ")
-            talalat = False
-            for szallashely in self:
-                if fajta == szallashely.fajta:
-                    talalat = True
-                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
-            if not talalat:
-                print("A keresett fajta nem található.")
-                return
-        elif szures == "3":
-            tipus = input("Típus: ")
-            talalat = False
-            for szallashely in self:
-                if tipus == "Szalloda" and isinstance(szallashely, Szalloda):
-                    talalat = True
-                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
+        if szures not in szuresi_feltetelek:
+            print("Érvénytelen választás!")
+            return
 
-                elif tipus == "Panzio" and isinstance(szallashely, Panzio):
-                    talalat = True
-                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
+        bekero_szoveg, szuro_feltetel = szuresi_feltetelek[szures]
 
-                elif tipus == "Camping" and isinstance(szallashely, Camping):
-                    talalat = True
-                    self.szallashelyek_listazasa(kedvezmenyek, szallashely)
+        keresett_ertek = input(bekero_szoveg).strip()
 
-            if not talalat:
-                print("A keresett típus nem található.")
-                return
+        if szures == "2":
+            keresett_ertek = keresett_ertek.lower()
+
+        if szures == "3":
+            keresett_ertek = keresett_ertek.capitalize()
+
+        talalatok = []
+
+        for szallashely in self:
+            if szuro_feltetel(szallashely, keresett_ertek):
+                talalatok.append(szallashely)
+
+        if talalatok:
+            self.szallashelyek_listazasa(kedvezmenyek, talalatok)
+        else:
+            print("Nincs találat a megadott feltételre.")
 
     def szallashelyek_statisztikaja(self, kedvezmenyek):
         szalloda_db = 0
@@ -924,8 +947,19 @@ class Szallashelyek(list):
 
             print(f"Leggyakoribb szálláshelytípus: {', '.join(leggyakoribb)}")
 
-        # Város szerinti statisztika
-        varos = input("Város neve: ").strip().lower()
+        while True:
+            varos = input("Város neve: ").strip().lower()
+
+            if not varos:
+                print("Nem adtál meg városnevet.")
+                return
+
+            if any(kar.isdigit() for kar in varos):
+                print("A város nevében nem szerepelhet szám!")
+                logging.warning("Város statisztika. Számot tartalmazó bemenet.")
+                continue
+
+            break
 
         if varos:
             varos_db = 0
