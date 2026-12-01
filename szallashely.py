@@ -371,40 +371,40 @@ class Szallashelyek(list):
             logging.exception("Adatbázisba mentés sikertelen.")
             return
 
-
     def szallashely_torlese(self):
-        azonosito = input("Azonosító: ")
+        azonosito = input("A törlendő szálláshely azonosítója: ").strip()
 
         for szallashely in self:
-            if azonosito == szallashely.azonosito:
-                try:
-                    if isinstance(szallashely, Szalloda):
-                        cur.execute("""
-                            SELECT id
-                            FROM szallashelyek.epitett_szallashely
-                            WHERE szallashely_id = %s
-                        """, (azonosito,))
+            if szallashely.azonosito == azonosito:
 
-                        epitett_id = cur.fetchone()[0]
+                valasz = input(
+                    "Biztosan törölni szeretnéd ezt a szálláshelyet? (i/n): "
+                ).strip().lower()
+
+                if valasz == "n":
+                    print("A törlés megszakítva.")
+                    return
+
+                elif valasz != "i":
+                    print("Hibás választás.")
+                    return
+
+                try:
+                    cur.execute("""
+                        SELECT id
+                        FROM szallashelyek.epitett_szallashely
+                        WHERE szallashely_id = %s
+                    """, (azonosito,))
+
+                    eredmeny = cur.fetchone()
+
+                    if eredmeny:
+                        epitett_id = eredmeny[0]
 
                         cur.execute("""
                             DELETE FROM szallashelyek.szalloda
                             WHERE epitett_szallashely_id = %s
                         """, (epitett_id,))
-
-                        cur.execute("""
-                            DELETE FROM szallashelyek.epitett_szallashely
-                            WHERE id = %s
-                        """, (epitett_id,))
-
-                    elif isinstance(szallashely, Panzio):
-                        cur.execute("""
-                            SELECT id
-                            FROM szallashelyek.epitett_szallashely
-                            WHERE szallashely_id = %s
-                        """, (azonosito,))
-
-                        epitett_id = cur.fetchone()[0]
 
                         cur.execute("""
                             DELETE FROM szallashelyek.panzio
@@ -416,14 +416,13 @@ class Szallashelyek(list):
                             WHERE id = %s
                         """, (epitett_id,))
 
-                    else:
-                        cur.execute("""
-                            DELETE FROM szallashelyek.camping
-                            WHERE szallashely_id = %s
-                        """, (azonosito,))
-
                     cur.execute("""
                         DELETE FROM szallashelyek.cimek
+                        WHERE szallashely_id = %s
+                    """, (azonosito,))
+
+                    cur.execute("""
+                        DELETE FROM szallashelyek.camping
                         WHERE szallashely_id = %s
                     """, (azonosito,))
 
@@ -434,24 +433,29 @@ class Szallashelyek(list):
 
                     conn.commit()
 
-                except psycopg2.Error:
-                    conn.rollback()
-                    print("Adatbázisból törlés sikertelen.")
-                    logging.exception("Adatbázisból törlés sikertelen.")
-                    return
+                    self.remove(szallashely)
 
-                self.remove(szallashely)
-                print("Szálláshely törölve.")
+                    print("A szálláshely sikeresen törölve.")
+                    logging.info(
+                        f"Szálláshely törölve. Azonosító: {azonosito}"
+                    )
+
+                except psycopg2.Error as e:
+                    conn.rollback()
+                    print("Hiba történt a szálláshely törlése során.")
+                    logging.error(f"Adatbázishiba törlés közben: {e}")
+
                 return
 
-        else:
-            print("Azonosító nem található.")
-            logging.warning("Adatbázisból törlés. Hiba. Azonosító nem található.")
+        print("Nem található ilyen azonosítójú szálláshely.")
+
 
     def szallashelyek_listazasa(self, kedvezmenyek, szallashely=None):
         if szallashely is None:
+            print("\n- - - Szálláshelyek - - -")
+            print("-------------------------")
             for szallashely in self:
-                print(f"Azonosító: {szallashely.azonosito}")
+                print(f"\nAzonosító: {szallashely.azonosito}")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
@@ -468,40 +472,44 @@ class Szallashelyek(list):
                 print("-" * 40)
 
         elif isinstance(szallashely, list):
+            print("\n- - - Szálláshelyek - - -")
+            print("-------------------------")
             for szallashely in szallashely:
-                print(f"Azonosító: {szallashely.azonosito}")
+                print(f"\nAzonosító: {szallashely.azonosito}")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
                     print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
-                    print(f"Wellness: {szallashely.wellness}")
+                    print(f"Wellness: {'van' if szallashely.wellness else 'nincs'}")
                 elif isinstance(szallashely, Panzio):
                     print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
-                    print(f"Reggeli: {szallashely.reggeli}")
+                    print(f"Reggeli: {'van' if szallashely.reggeli else 'nincs'}")
                 elif isinstance(szallashely, Camping):
                     print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
-                    print(f"Vízpart: {szallashely.vizpart}")
+                    print(f"Vízpart: {'van' if szallashely.vizpart else 'nincs'}")
                 print("-" * 40)
 
         else:
             szallashely = [szallashely]
+            print("\n- - - Szálláshelyek - - -")
+            print("-------------------------")
             for szallashely in szallashely:
-                print(f"Azonosító: {szallashely.azonosito}")
+                print(f"\nAzonosító: {szallashely.azonosito}")
                 print(f"Fajta: {szallashely.fajta}")
                 print(f"Cím: {szallashely.cim}")
                 if isinstance(szallashely, Szalloda):
                     print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
-                    print(f"Wellness: {szallashely.wellness}")
+                    print(f"Wellness: {'van' if szallashely.wellness else 'nincs'}")
                 elif isinstance(szallashely, Panzio):
                     print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
                     print(f"Értekeles: {szallashely.ertekeles}")
-                    print(f"Reggeli: {szallashely.reggeli}")
+                    print(f"Reggeli: {'van' if szallashely.reggeli else 'nincs'}")
                 elif isinstance(szallashely, Camping):
                     print(f"Ár: {szallashely.ar_szamitasa(kedvezmenyek)}")
-                    print(f"Vízpart: {szallashely.vizpart}")
+                    print(f"Vízpart: {'van' if szallashely.vizpart else 'nincs'}")
                 print("-" * 40)
 
     def szallashely_keresese(self, kedvezmenyek):
@@ -863,17 +871,24 @@ class Szallashelyek(list):
                 print("A keresett típus nem található.")
                 return
 
-    def szallashelyek_statisztikaja(self):
+    def szallashelyek_statisztikaja(self, kedvezmenyek):
         szalloda_db = 0
         panzio_db = 0
         camping_db = 0
+        epitett_arak = []
+
         for szallashely in self:
             if isinstance(szallashely, Szalloda):
                 szalloda_db += 1
+                epitett_arak.append(szallashely.ar_szamitasa(kedvezmenyek))
+
             elif isinstance(szallashely, Panzio):
                 panzio_db += 1
+                epitett_arak.append(szallashely.ar_szamitasa(kedvezmenyek))
+
             elif isinstance(szallashely, Camping):
                 camping_db += 1
+
         print(f"+--------------------+-----------+")
         print(f"| Szálláshely típusa | Darabszám |")
         print(f"+--------------------+-----------+")
@@ -882,6 +897,46 @@ class Szallashelyek(list):
         print(f"|Panzió              |{panzio_db:>11}|")
         print(f"|Camping             |{camping_db:>11}|")
         print(f"+--------------------+-----------+")
+
+        # Épített szálláshelyek átlagos ára
+        if epitett_arak:
+            atlagar = sum(epitett_arak) / len(epitett_arak)
+            print(f"Épített szálláshelyek átlagos ára: {atlagar:.2f} Ft")
+        else:
+            print("Nincs épített szálláshely.")
+
+        # Leggyakoribb szálláshelytípus
+        leggyakoribb_db = max(szalloda_db, panzio_db, camping_db)
+
+        if leggyakoribb_db == 0:
+            print("Nincs még szálláshely.")
+        else:
+            leggyakoribb = []
+
+            if szalloda_db == leggyakoribb_db:
+                leggyakoribb.append("Szálloda")
+
+            if panzio_db == leggyakoribb_db:
+                leggyakoribb.append("Panzió")
+
+            if camping_db == leggyakoribb_db:
+                leggyakoribb.append("Camping")
+
+            print(f"Leggyakoribb szálláshelytípus: {', '.join(leggyakoribb)}")
+
+        # Város szerinti statisztika
+        varos = input("Város neve: ").strip().lower()
+
+        if varos:
+            varos_db = 0
+
+            for szallashely in self:
+                if szallashely.cim.telepules.lower() == varos:
+                    varos_db += 1
+
+            print(f"{varos.capitalize()} városában található szálláshelyek: {varos_db}")
+        else:
+            print("Nem adtál meg városnevet.")
 
     def szallashelyek_betoltese(self):
         try:
@@ -947,6 +1002,12 @@ class Szallashelyek(list):
             logging.exception("Adatbázis betöltése sikertelen.")
             return
 
+    def append(self, szallashely):
+        if not isinstance(szallashely, (Szalloda, Panzio, Camping)):
+            raise TypeError("Csak szálloda, panzió vagy camping adható a listához!")
+
+        super().append(szallashely)
+
 class Foglalas():
     def __init__(self,
                  id,
@@ -972,16 +1033,30 @@ class Foglalasok(list):
     def foglalas_hozzaadasa(self):
         szallashely_id = input("Szálláshely azonosítója: ")
         foglalo_neve = input("Név: ")
+
         while True:
-            foglalo_telefonszam = input("Telefonszam: ").strip()
+            foglalo_telefonszam = input("Telefonszám: ").strip()
 
             if foglalo_telefonszam:
                 break
+
             print("A telefonszám megadása kötelező!")
 
         foglalo_email = input("Email: ")
         foglalas_kezdete = input("Foglalás kezdete: ")
-        foglalas_vege = input("Foglalás vege: ")
+        foglalas_vege = input("Foglalás vége: ")
+
+        try:
+            foglalas_kezdete = date.fromisoformat(foglalas_kezdete)
+            foglalas_vege = date.fromisoformat(foglalas_vege)
+
+            if foglalas_kezdete >= foglalas_vege:
+                print("A foglalás kezdete nem lehet későbbi, mint a vége.")
+                return
+
+        except ValueError:
+            print("Hibás dátumformátum.")
+            return
 
         if not foglalo_neve or not foglalo_email:
             print("A név és az email cím megadása kötelező!")
@@ -989,25 +1064,48 @@ class Foglalasok(list):
 
         try:
             cur.execute("""
-                        SELECT azonosito
-                            FROM szallashelyek.szallashelyek
-                        WHERE azonosito = %s
-                        """, (szallashely_id,))
+                SELECT azonosito
+                FROM szallashelyek.szallashelyek
+                WHERE azonosito = %s
+            """, (szallashely_id,))
+
             foglalas = cur.fetchone()
 
             if foglalas is None:
-                print("Azonosító nem találhato.")
+                print("Azonosító nem található.")
                 logging.warning("Foglalás. Nem létező azonosító.")
+                return
+
+            # Ütközésvizsgálat
+            cur.execute("""
+                SELECT id
+                FROM szallashelyek.foglalasok
+                WHERE szallashely_id = %s
+                AND foglalas_kezdete < %s
+                AND foglalas_vege > %s
+            """, (
+                szallashely_id,
+                foglalas_vege,
+                foglalas_kezdete
+            ))
+
+            utkozes = cur.fetchone()
+
+            if utkozes:
+                print("A szálláshely a megadott időszakban már foglalt!")
+                logging.warning(
+                    f"Ütköző foglalás. Szálláshely: {szallashely_id}"
+                )
                 return
 
             cur.execute("""
                 INSERT INTO szallashelyek.foglalasok(
-                szallashely_id,
-                foglalo_neve,
-                foglalo_telefonszam,
-                foglalo_email,
-                foglalas_kezdete,
-                foglalas_vege
+                    szallashely_id,
+                    foglalo_neve,
+                    foglalo_telefonszam,
+                    foglalo_email,
+                    foglalas_kezdete,
+                    foglalas_vege
                 )
                 VALUES (%s, %s, %s, %s, %s, %s)
                 RETURNING id
@@ -1017,7 +1115,8 @@ class Foglalasok(list):
                 foglalo_telefonszam,
                 foglalo_email,
                 foglalas_kezdete,
-                foglalas_vege))
+                foglalas_vege
+            ))
 
             foglalas_id = cur.fetchone()[0]
             conn.commit()
@@ -1033,6 +1132,9 @@ class Foglalasok(list):
             )
 
             self.append(uj_foglalas)
+
+            print("A foglalás sikeresen hozzáadva.")
+
         except psycopg2.Error:
             conn.rollback()
             print("Adatbázisba mentés sikertelen.")
@@ -1200,9 +1302,17 @@ class Kedvezmenyek(list):
         except ValueError:
             print("Hiba! Csak egész szám adható meg!")
             logging.warning("Kedvezmény hozzáadása. Hibás bemenet.")
-        kedvezmeny_kezdete = input("Kedvezmény kezdete (ÉÉÉÉ-HH-NN): ")
-        kedvezmeny_vege = input("Kedvezmény vége (ÉÉÉÉ-HH-NN): ")
-
+        try:
+            kedvezmeny_kezdete = date.fromisoformat(
+                input("Kedvezmény kezdete (ÉÉÉÉ-HH-NN): ")
+            )
+            kedvezmeny_vege = date.fromisoformat(
+                input("Kedvezmény vége (ÉÉÉÉ-HH-NN): ")
+            )
+        except ValueError:
+            print("Hibás dátumformátum.")
+            logging.warning("Kedvezmény hozzáadása. Hibás dátum.")
+            return
         try:
             cur.execute("""
                 SELECT azonosito
@@ -1451,7 +1561,7 @@ class Felhasznalok(list):
         except psycopg2.Error:
             conn.rollback()
             print("Bejelentkezés sikertelen adatbázishiba miatt.")
-            logging.exception("Bejelentkezési adatbázishiba.")
+            logging.exception("Bejelentkezés. Adatbázishiba.")
             return None
 
     def felhasznalok_betoltese(self):
@@ -1534,7 +1644,7 @@ def menu():
         elif valasztas == "3" and jogosultsag == "admin":
             kedvezmenyek_menu(kedvezmenyek, jogosultsag)
         elif valasztas == "4" and jogosultsag == "admin":
-            szallashelyek.szallashelyek_statisztikaja()
+            szallashelyek.szallashelyek_statisztikaja(kedvezmenyek)
         elif valasztas == "5" and jogosultsag == "admin":
             felhasznalok_menu(felhasznalok)
         elif valasztas == "0":
